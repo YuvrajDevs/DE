@@ -105,10 +105,10 @@ function indexContent() {
       if (GRADABLE.has(c.t)) ITEMS[c._id] = c;
     });
   }));
-  ((C.sql50 && C.sql50.concepts) || []).forEach(k => k.questions.forEach((c, qi) => {
-    c._id = `sql50:${k.id}:${qi}`;
-    c._lesson = 'sql50';
-    c._topic = 'sql';
+  for (const [key, topic] of [['sql50', 'sql'], ['py50', 'python']]) ((C[key] && C[key].concepts) || []).forEach(k => k.questions.forEach((c, qi) => {
+    c._id = `${key}:${k.id}:${qi}`;
+    c._lesson = key;
+    c._topic = topic;
     c._concept = k;
     ITEMS[c._id] = c;
   }));
@@ -341,7 +341,7 @@ function render() {
   const view = routes[name] ? name : 'home';
   if (current && current.cleanup) current.cleanup();
   current = null;
-  const section = { map: 'more', module: 'more', modules: 'more', mpractice: 'more', lesson: 'more', world: 'more', plan: 'more', review: 'practice', speed: 'practice', sql50: 'handson', arena: 'handson', mock: 'interview', projects: 'more', posting: 'more', glossary: 'more', settings: 'more', trun: 'theory', build: 'more' }[view] || view;
+  const section = { map: 'more', module: 'more', modules: 'more', mpractice: 'more', lesson: 'more', world: 'more', plan: 'more', review: 'practice', speed: 'practice', sql50: 'handson', py50: 'handson', arena: 'handson', mock: 'interview', projects: 'more', posting: 'more', glossary: 'more', settings: 'more', trun: 'theory', build: 'more' }[view] || view;
   $$('.nav a, .tabbar a, .rail a[data-r]').forEach(a => a.setAttribute('aria-current', a.dataset.r === section ? 'page' : 'false'));
   const main = $('main');
   main.replaceChildren();
@@ -871,34 +871,34 @@ async function codeCard(card, c, ctx, fb, foot, kind) {
 
 
 // ------------------------------------------------------------------ view: SQL in 50 (free navigation)
-function sql50Steps() {
+function courseSteps(key) {
   const steps = [];
-  ((C.sql50 && C.sql50.concepts) || []).forEach((k, ki) => {
-    steps.push({ kind: 'learn', k, ki, id: `sql50:${k.id}:learn` });
+  ((C[key] && C[key].concepts) || []).forEach((k, ki) => {
+    steps.push({ kind: 'learn', k, ki, id: `${key}:${k.id}:learn` });
     k.questions.forEach((c, qi) => steps.push({ kind: 'q', k, ki, qi, c, id: c._id }));
   });
   return steps;
 }
-routes.sql50 = (main, arg) => {
-  S.sql50 = S.sql50 || {};
-  const steps = sql50Steps();
-  if (!steps.length) { main.append(h('p', null, 'SQL in 50 is not available.')); return; }
+const courseRoute = (key, name, unit) => (main, arg) => {
+  S[key] = S[key] || {};
+  const steps = courseSteps(key);
+  if (!steps.length) { main.append(h('p', null, `${name} is not available.`)); return; }
   let i = Math.min(Math.max(parseInt(arg, 10) || 0, 0), steps.length - 1);
   const qSteps = steps.filter(x => x.kind === 'q');
-  const mark = st => st.kind === 'learn' ? (S.sql50[st.id] ? 'seen' : '') : (S.sql50[st.id] || '');
+  const mark = st => st.kind === 'learn' ? (S[key][st.id] ? 'seen' : '') : (S[key][st.id] || '');
   const icon = m => m === 'ok' ? '✓' : m === 'tried' ? '•' : m === 'seen' ? '✓' : '';
-  const go = n => { location.hash = `#sql50-${n}`; };
+  const go = n => { location.hash = `#${key}-${n}`; };
 
-  const solvedCount = () => qSteps.filter(x => S.sql50[x.id] === 'ok').length;
+  const solvedCount = () => qSteps.filter(x => S[key][x.id] === 'ok').length;
   const counter = h('span', { class: 'muted' });
   const list = h('ol', { class: 's50-list' });
   function drawList() {
     counter.textContent = `${solvedCount()} of ${qSteps.length} solved`;
     list.replaceChildren(...steps.map((st, n) => {
       const m = mark(st);
-      const label = st.kind === 'learn' ? `${st.ki + 1}. ${st.k.title}` : `Query ${st.qi + 1}`;
+      const label = st.kind === 'learn' ? `${st.ki + 1}. ${st.k.title}` : `${unit} ${st.qi + 1}`;
       return h('li', { class: 's50-item ' + st.kind + (n === i ? ' cur' : '') },
-        h('a', { href: `#sql50-${n}`, 'aria-current': n === i ? 'step' : null },
+        h('a', { href: `#${key}-${n}`, 'aria-current': n === i ? 'step' : null },
           h('span', { class: 's50-mark ' + m, 'aria-hidden': 'true' }, icon(m)), label,
           m === 'ok' ? h('span', { class: 'sr-only' }, ' (solved)') : m === 'tried' ? h('span', { class: 'sr-only' }, ' (tried)') : null));
     }));
@@ -910,38 +910,40 @@ routes.sql50 = (main, arg) => {
     h('span', { class: 'muted' }, `Step ${i + 1} of ${steps.length}`),
     h('button', { class: 'btn' + (st.kind === 'learn' ? ' primary' : ''), disabled: i === steps.length - 1, onclick: () => go(i + 1) }, st.kind === 'learn' ? 'Try it →' : 'Next →'));
   if (st.kind === 'learn') {
-    if (!S.sql50[st.id]) { S.sql50[st.id] = 'seen'; save(); }
+    if (!S[key][st.id]) { S[key][st.id] = 'seen'; save(); }
     pane.append(h('article', { class: 'card' },
-      h('div', { class: 'eyebrow kind' }, `Concept ${st.ki + 1} of ${C.sql50.concepts.length}`),
+      h('div', { class: 'eyebrow kind' }, `Concept ${st.ki + 1} of ${C[key].concepts.length}`),
       h('h2', null, st.k.title),
       linkGlossary(h('div', { class: 'md', html: md(st.k.md) })),
-      h('p', { class: 'muted', style: { marginTop: '14px' } }, `Next: ${st.k.questions.length} practice queries. The second one is there in case the first didn't work out.`)));
+      h('p', { class: 'muted', style: { marginTop: '14px' } }, `Next: ${st.k.questions.length} practice ${unit.toLowerCase()}s. The second one is there in case the first didn't work out.`)));
   } else {
     const ctx = {
       mode: 'lesson', retry: false,
       graded: (card, correct) => {
         recordItem(card._id, correct);
-        if (correct) { S.sql50[card._id] = 'ok'; addXp(10); }
-        else if (S.sql50[card._id] !== 'ok') S.sql50[card._id] = 'tried';
+        if (correct) { S[key][card._id] = 'ok'; addXp(10); }
+        else if (S[key][card._id] !== 'ok') S[key][card._id] = 'tried';
         save(); drawList();
       },
-      solved: (card) => { S.sql50[card._id] = 'ok'; save(); drawList(); },
+      solved: (card) => { S[key][card._id] = 'ok'; save(); drawList(); },
       next: () => go(Math.min(i + 1, steps.length - 1)),
     };
-    pane.append(h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, `${st.ki + 1}. ${st.k.title} · query ${st.qi + 1} of ${st.k.questions.length}`),
+    pane.append(h('div', { class: 'eyebrow', style: { marginBottom: '6px' } }, `${st.ki + 1}. ${st.k.title} · ${unit.toLowerCase()} ${st.qi + 1} of ${st.k.questions.length}`),
       renderCard(st.c, ctx),
-      h('p', { class: 'muted', style: { fontSize: '13px' } }, 'Stuck? ', h('a', { href: `#sql50-${steps.findIndex(x => x.kind === 'learn' && x.k === st.k)}` }, 'Read the explainer again'), '.'));
+      h('p', { class: 'muted', style: { fontSize: '13px' } }, 'Stuck? ', h('a', { href: `#${key}-${steps.findIndex(x => x.kind === 'learn' && x.k === st.k)}` }, 'Read the explainer again'), '.'));
   }
   drawList();
   const listPanel = h('details', { class: 's50-side panel', open: window.innerWidth > 900 ? true : null },
     h('summary', null, h('b', null, 'All steps'), ' ', counter), list);
   main.append(
-    h('div', { class: 'section-head', style: { marginTop: 0 } }, h('div', null, h('div', { class: 'eyebrow' }, 'Practice'), h('h2', null, 'SQL in 50')),
-      h('a', { class: 'btn small ghost', href: '#practice' }, 'Back to practice')),
-    h('p', { class: 'muted', style: { marginTop: '-6px' } }, C.sql50.blurb),
+    h('div', { class: 'section-head', style: { marginTop: 0 } }, h('div', null, h('div', { class: 'eyebrow' }, 'Practice'), h('h2', null, name)),
+      h('a', { class: 'btn small ghost', href: '#handson' }, 'Back to hands-on')),
+    h('p', { class: 'muted', style: { marginTop: '-6px' } }, C[key].blurb),
     h('div', { class: 's50' }, listPanel, h('div', null, pane, nav)));
   const cur = $('.s50-item.cur', list); if (cur && window.innerWidth > 900) cur.scrollIntoView({ block: 'nearest' });
 };
+routes.sql50 = courseRoute('sql50', 'SQL in 50', 'Query');
+routes.py50 = courseRoute('py50', 'Python in 50', 'Exercise');
 
 
 // ------------------------------------------------------------------ views: modules (learn by skill, any order)
@@ -1097,7 +1099,7 @@ routes.mock = (main, arg) => {
   const pick = (pred, n) => shuffle(all.filter(pred)).slice(0, n);
   const concept = c => c.t === 'mcq' || c.t === 'multi';
   const sets = {
-    technical: () => [...pick(c => c.t === 'sql' && c.level >= 2, 2), ...pick(c => c.t === 'spark', 1), ...pick(c => c.t === 'py', 1), ...pick(concept, 6), ...pick(c => c.t === 'scenario', 1)],
+    technical: () => [...pick(c => c.t === 'sql' && c.level >= 2 && inJD(c), 2), ...pick(c => c.t === 'spark' && inJD(c), 1), ...pick(c => c.t === 'py' && inJD(c), 1), ...pick(concept, 6), ...pick(c => c.t === 'scenario', 1)],
     design: () => [...pick(c => c.t === 'talk' && c.tag === 'design', 3), ...pick(c => c.t === 'scenario', 3), ...pick(concept, 4)],
     hr: () => [...pick(c => c.t === 'talk' && c.tag === 'hr', 7)],
     full: () => [...pick(c => c.t === 'sql' && c.level >= 2, 2), ...pick(c => c.t === 'spark', 1), ...pick(concept, 5), ...pick(c => c.t === 'scenario', 2), ...pick(c => c.t === 'talk' && c.tag === 'design', 2), ...pick(c => c.t === 'talk' && c.tag === 'hr', 3)],
@@ -1118,9 +1120,9 @@ routes.mock = (main, arg) => {
 // ------------------------------------------------------------------ views: practice hub
 const TOPIC_NAMES = { beyond: 'Beyond DE 1', orient: 'Orientation', tools: 'Toolbox', sql1: 'SQL basics', sql2: 'Advanced SQL', python: 'Python', model: 'Modelling', pipes: 'Pipelines', quality: 'Quality & governance', spark: 'Spark', bigdata: 'Big data', stream: 'Streaming', cloud: 'Cloud & DevOps', scale: 'Scale', design: 'Design', ai: 'AI-ready data', interview: 'Interview' };
 const GYMS = [
-  ['sql', 'SQL practice', 'Write queries, easy to hard.', c => c.t === 'sql'],
-  ['python', 'Python practice', 'Small coding problems with automatic checks.', c => c.t === 'py'],
-  ['pyspark', 'PySpark practice', 'Spark DataFrame problems.', c => c.t === 'spark'],
+  ['sql', 'SQL practice', 'Write queries, easy to hard.', c => c.t === 'sql' && inJD(c)],
+  ['python', 'Python practice', 'Python in 50: from zero to DE 1 level, with automatic checks.', c => c.t === 'py' && inJD(c)],
+  ['pyspark', 'PySpark practice', 'Spark DataFrame problems.', c => c.t === 'spark' && inJD(c)],
   ['scenarios', 'Real-world problems', 'Something broke at work: what do you do?', c => c.t === 'scenario'],
   ['scale', 'Big numbers', '"How would you handle 100 million…" questions.', c => c._topic === 'scale'],
   ['concepts', 'Quick quizzes', 'Short questions on every topic.', c => ['mcq', 'tf', 'multi', 'match', 'order', 'fill'].includes(c.t)],
@@ -1135,6 +1137,7 @@ routes.practice = (main, arg) => {
     main.append(h('div', { class: 'section-head', style: { marginTop: 0 } }, h('h2', null, 'Practice')),
       h('div', { class: 'big-actions', style: { marginBottom: '18px' } },
         h('a', { href: '#sql50', class: 'feature' }, h('b', null, 'SQL in 50'), h('span', null, `Zero to interview level: 25 concepts, 50 queries. ${Object.values(S.sql50 || {}).filter(v => v === 'ok').length} solved`)),
+        h('a', { href: '#py50', class: 'feature' }, h('b', null, 'Python in 50'), h('span', null, `Zero to DE 1 level: 25 concepts, 50 exercises. ${Object.values(S.py50 || {}).filter(v => v === 'ok').length} solved`)),
         h('a', { href: '#review' }, h('b', null, 'Review'), h('span', null, due ? `${due} question(s) you missed are due` : 'Nothing due today')),
         h('a', { href: '#speed' }, h('b', null, '90-second quiz'), h('span', null, `Answer as many as you can. Best: ${S.speedBest}`)),
         h('a', { href: '#interview' }, h('b', null, 'Mock interview'), h('span', null, 'A timed practice interview')),
@@ -1334,11 +1337,13 @@ const SECTION_AREA = { sqlx: 'sql', pyde: 'python', foundations: 'foundations', 
 const MODULE_AREA = { basics: 'foundations', devops: 'swe', sql: 'sql', python: 'python', spark: 'spark', streaming: 'kafka', pipelines: 'pipelines', orchestration: 'pipelines', modelling: 'modelling', quality: 'quality', bigdata: 'hadoop', cloud: 'cloud', governance: 'governance', ai: 'aiiot', scale: 'distributed', project: 'project', interview: 'behavioural' };
 const WORLD_AREA = { orient: 'foundations', tools: 'foundations', sql1: 'sql', sql2: 'sql', python: 'python', model: 'modelling', pipes: 'pipelines', quality: 'quality', spark: 'spark', bigdata: 'hadoop', stream: 'kafka', scale: 'distributed', cloud: 'cloud', design: 'distributed', ai: 'aiiot', interview: 'behavioural', turbofan: 'project', beyond: 'pipelines' };
 const PRACTICE_AREA = { sql: 'sql', python: 'python', pyspark: 'spark', spark: 'spark', scale: 'distributed', interview: 'behavioural' };
+// Hands-on stays at DE 1 / JD level: Python practice lives in Python in 50; beyond-scope SQL/PySpark labs are flagged offJD at build
+const inJD = c => !c.offJD && (c.t !== 'py' || c._lesson === 'py50');
 const QUIZ = new Set(['mcq', 'tf', 'multi', 'fill', 'order', 'match', 'bug']);
 const CODE = new Set(['sql', 'py', 'spark', 'viz']);
 const TABS = {
   practice: { title: 'Practice', blurb: 'Concept questions on every area: pick one, many, true or false, put in order, match, and find the bug. Every answer explains why.', test: c => QUIZ.has(c.t) },
-  handson: { title: 'Hands-on', blurb: 'Real code that runs in your browser and is checked automatically: SQL, Python and PySpark, from basic to the problems experienced engineers solve, plus simulations.', test: c => CODE.has(c.t) },
+  handson: { title: 'Hands-on', blurb: 'Real code that runs in your browser and is checked automatically, at the level the DE 1 job description needs. Start with SQL in 50 and Python in 50, then the SQL and PySpark tasks below, plus simulations.', test: c => CODE.has(c.t) && inJD(c) },
   scenarios: { title: 'Scenarios', blurb: 'Something broke, or a design decision is due. Work through it step by step; wrong moves explain what they would have caused.', test: c => c.t === 'scenario' },
   interview: { title: 'Interview', blurb: 'The hardest questions a DE 1 loop can ask. Answer out loud first, then compare with a model answer and grade yourself honestly.', test: c => c.t === 'talk' },
 };
@@ -1347,6 +1352,7 @@ function areaOf(c) {
   if (c.t === 'talk' && c.tag === 'hr') return 'behavioural';
   if (c._lesson && c._lesson.startsWith('bank:')) return MODULE_AREA[c._lesson.slice(5)] || 'foundations';
   if (c._lesson === 'sql50') return 'sql';
+  if (c._lesson === 'py50') return 'python';
   const L = IDX[c._lesson];
   if (L) {
     const m = (C.modules || []).find(x => x.lessons.includes(c._lesson));
@@ -1438,6 +1444,7 @@ function tabView(tab) {
     const total = groups.reduce((a, g) => a + g.items.length, 0);
     const top = tab === 'handson' ? h('div', { class: 'big-actions', style: { marginBottom: '14px' } },
         h('a', { href: '#sql50', class: 'feature' }, h('b', null, 'SQL in 50'), h('span', null, 'Zero to interview level: 25 concepts, 50 queries, any order')),
+        h('a', { href: '#py50', class: 'feature' }, h('b', null, 'Python in 50'), h('span', null, 'Zero to DE 1 level: 25 concepts, 50 exercises, any order')),
         h('a', { href: '#arena' }, h('b', null, 'Free coding space'), h('span', null, 'Try any SQL, Python or PySpark on the practice data')),
         h('a', { href: '#projects' }, h('b', null, 'Project builds'), h('span', null, 'Turbofan and NHTSA, step by step')))
       : tab === 'interview' ? h('div', { class: 'big-actions', style: { marginBottom: '14px' } },

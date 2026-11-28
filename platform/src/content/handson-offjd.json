@@ -1,0 +1,147 @@
+[
+ {
+  "why": "bank:sql",
+  "t": "sql",
+  "key": "Gaps and islands. For enginedailystatus, find each engine's "
+ },
+ {
+  "why": "bank:sql",
+  "t": "sql",
+  "key": "Lab: connectivity monitor with LAG. Readings in sensorreadin"
+ },
+ {
+  "why": "bank:sql",
+  "t": "sql",
+  "key": "Lab: claim cycle time across systems. A claim's cycle time i"
+ },
+ {
+  "why": "bank:sql",
+  "t": "sql",
+  "key": "Lab: supplier on-time delivery (a data product metric). From"
+ },
+ {
+  "why": "bank:spark",
+  "t": "spark",
+  "key": "Lab: point-in-time (SCD2) join in PySpark. Attach to each en"
+ },
+ {
+  "why": "theory:sqlx:aggdeep",
+  "t": "sql",
+  "key": "Subtotals without ROLLUP (SQLite has none). Return region, s"
+ },
+ {
+  "why": "theory:sqlx:aggdeep",
+  "t": "sql",
+  "key": "Supplier scorecard. From purchaseorders joined to suppliers,"
+ },
+ {
+  "why": "theory:sqlx:aggdeep",
+  "t": "sql",
+  "key": "Semi-additive inventory. inventory has snapshots per plant, "
+ },
+ {
+  "why": "theory:sqlx:windows",
+  "t": "sql",
+  "key": "Time in each status. For every event in rawordersfeed, after"
+ },
+ {
+  "why": "theory:sqlx:windows",
+  "t": "sql",
+  "key": "Pareto of failure codes. Join pir → claims (claims.pirid) an"
+ },
+ {
+  "why": "theory:sqlx:windows",
+  "t": "sql",
+  "key": "Month-over-month with a calendar spine. Count claims per mon"
+ },
+ {
+  "why": "theory:sqlx:ctes",
+  "t": "sql",
+  "key": "Org chart with a recursive CTE. Return every employee with e"
+ },
+ {
+  "why": "theory:sqlx:ctes",
+  "t": "sql",
+  "key": "Cost of each manager's organisation. Using a recursive CTE o"
+ },
+ {
+  "why": "theory:sqlx:patterns",
+  "t": "sql",
+  "key": "Longest running streak per engine. Using enginedailystatus, "
+ },
+ {
+  "why": "theory:sqlx:patterns",
+  "t": "sql",
+  "key": "Warranty funnel. Count how many CRFs reached each stage: crf"
+ },
+ {
+  "why": "theory:sqlx:patterns",
+  "t": "sql",
+  "key": "Repeat failures. An engine has a repeat failure when it gets"
+ },
+ {
+  "why": "theory:sqlx:patterns",
+  "t": "sql",
+  "key": "Overheat incidents (islands). In sensorreadings, a reading i"
+ },
+ {
+  "why": "theory:sqlx:patterns",
+  "t": "sql",
+  "key": "Technician double-booking. Find pairs of closed service requ"
+ },
+ {
+  "why": "theory:sqlx:dml",
+  "t": "sql",
+  "key": "Apply a change feed with a monotonic guard. orderscurrent ho"
+ },
+ {
+  "why": "theory:modelling:facts",
+  "t": "sql",
+  "key": "Accumulating snapshot. Build one row per CRF with milestone "
+ },
+ {
+  "why": "theory:modelling:scd",
+  "t": "sql",
+  "key": "SCD2 integrity tests. Build a tiny dimension inline and find"
+ },
+ {
+  "why": "theory:pipelineeng:recon",
+  "t": "sql",
+  "key": "Daily reconciliation report. Compare, per day of updatedat, "
+ },
+ {
+  "why": "theory:pipelineeng:recon",
+  "t": "sql",
+  "key": "Integrity sweep of the warranty chain. Return one row per ch"
+ },
+ {
+  "why": "theory:pipelineeng:recon",
+  "t": "sql",
+  "key": "Source vs target reconciliation. Treat the latest event per "
+ },
+ {
+  "why": "theory:pipelineeng:observ",
+  "t": "sql",
+  "key": "Per-device completeness monitor. Each engine should send 24 "
+ },
+ {
+  "why": "theory:spark:joinstrat",
+  "t": "spark",
+  "key": "Join claims to dealers with an explicit broadcast of dealers"
+ },
+ {
+  "why": "theory:swe:testing",
+  "t": "sql",
+  "key": "Regression diff. Pretend orderscurrent is the old output of "
+ },
+ {
+  "why": "practice:bq2",
+  "t": "sql",
+  "key": "Pareto: dealers by total claim amount (desc) with the cumula"
+ },
+ {
+  "why": "practice:bq2",
+  "t": "sql",
+  "key": "Gaps & islands on telemetry: per engine, the longest run of "
+ }
+]
