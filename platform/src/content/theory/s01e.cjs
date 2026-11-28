@@ -214,7 +214,7 @@ ORDER BY ingested_at, event_id;`,
       sql({ q: '**Reconciliation**: «orders_current» is the destination table; «raw_orders_feed» is what the source sent. How many distinct orders exist in the source feed but are **missing** from the destination, and how many orders in the destination have an **amount that differs** from their latest amount in the feed? Return one row: «missing_in_target, amount_mismatches».', tables: ['raw_orders_feed', 'orders_current'], level: 3,
         solution: `WITH latest AS (
   SELECT order_id, amount
-  FROM (SELECT order_id, amount, ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC, ingested_at DESC) AS rn FROM raw_orders_feed)
+  FROM (SELECT order_id, amount, ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC, ingested_at DESC) AS rn FROM raw_orders_feed) AS ranked
   WHERE rn = 1
 )
 SELECT
@@ -335,7 +335,7 @@ SELECT
       sql({ q: 'Build a **gold dataset for a dashboard**: current order pipeline status. Using each order\'s **latest** status from «raw_orders_feed», return «status», «orders» (count) and «value» (sum of amount, rounded to 2 dp), sorted in business order: CREATED, CONFIRMED, SHIPPED, DELIVERED.', tables: ['raw_orders_feed'], level: 3,
         solution: `WITH latest AS (
   SELECT order_id, status, amount
-  FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC, ingested_at DESC) AS rn FROM raw_orders_feed)
+  FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC, ingested_at DESC) AS rn FROM raw_orders_feed) AS ranked
   WHERE rn = 1
 )
 SELECT status, COUNT(*) AS orders, ROUND(SUM(amount), 2) AS value

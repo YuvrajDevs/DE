@@ -592,7 +592,7 @@ SELECT emp_id, name, depth, chain FROM chain ORDER BY chain` }),
         solution: `WITH RECURSIVE days(day) AS (
   SELECT '2026-11-01'
   UNION ALL
-  SELECT date(day, '+1 day') FROM days WHERE day < '2026-11-20'
+  SELECT DATE_ADD(day, INTERVAL 1 DAY) FROM days WHERE day < '2026-11-20'
 )
 SELECT d.day, COALESCE(SUM(s.is_running), 0) AS running_engines
 FROM days d LEFT JOIN engine_daily_status s ON s.day = d.day

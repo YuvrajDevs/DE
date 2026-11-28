@@ -108,15 +108,15 @@ module.exports = {
       tf('An inferred dimension member is a placeholder created when a fact arrives before its dimension record.', true, 'It is updated when the real dimension data arrives.'),
     ],
     hands: [
-      sql({ q: '**Measure lateness** per day of event. For each «date(updated_at)», return «events», «late_over_30m» (ingested more than 30 minutes after «updated_at») and «max_delay_min» (rounded to 1 dp). Sort by day. Use «(julianday(ingested_at) - julianday(updated_at)) * 1440» for minutes.', tables: ['raw_orders_feed'], level: 2,
-        solution: `SELECT date(updated_at) AS day,
+      sql({ q: '**Measure lateness** per day of event. For each «DATE(updated_at)», return «events», «late_over_30m» (ingested more than 30 minutes after «updated_at») and «max_delay_min» (rounded to 1 dp). Sort by day. Use «TIMESTAMPDIFF(MINUTE, updated_at, ingested_at)» for minutes.', tables: ['raw_orders_feed'], level: 2,
+        solution: `SELECT DATE(updated_at) AS day,
        COUNT(*) AS events,
-       SUM(CASE WHEN (julianday(ingested_at) - julianday(updated_at)) * 1440 > 30 THEN 1 ELSE 0 END) AS late_over_30m,
-       ROUND(MAX((julianday(ingested_at) - julianday(updated_at)) * 1440), 1) AS max_delay_min
+       SUM(CASE WHEN TIMESTAMPDIFF(MINUTE, updated_at, ingested_at) > 30 THEN 1 ELSE 0 END) AS late_over_30m,
+       ROUND(MAX(TIMESTAMPDIFF(MINUTE, updated_at, ingested_at)), 1) AS max_delay_min
 FROM raw_orders_feed
-GROUP BY date(updated_at)
+GROUP BY DATE(updated_at)
 ORDER BY day;`,
-        hint: 'GROUP BY date(updated_at); SUM(CASE …) for the late count; MAX of the delay.' }),
+        hint: 'GROUP BY DATE(updated_at); SUM(CASE …) for the late count; MAX of the delay.' }),
     ],
   }),
 

@@ -104,7 +104,7 @@ SELECT engine_id, streak_start, streak_end, streak_days FROM ranked WHERE rn = 1
         solution: `WITH g AS (
   SELECT order_id, updated_at, event_id,
          CASE WHEN LAG(updated_at) OVER (PARTITION BY order_id ORDER BY updated_at, event_id) IS NULL
-                OR (julianday(updated_at) - julianday(LAG(updated_at) OVER (PARTITION BY order_id ORDER BY updated_at, event_id))) * 24 > 12
+                OR TIMESTAMPDIFF(MINUTE, LAG(updated_at) OVER (PARTITION BY order_id ORDER BY updated_at, event_id), updated_at) > 12 * 60
               THEN 1 ELSE 0 END AS new_session
   FROM raw_orders_feed
 ), s AS (
@@ -210,14 +210,14 @@ LEFT JOIN credit_notes n ON n.claim_id = c.claim_id`, hint: 'Chain LEFT JOINs an
         5. Prevent regression: keep the query in a performance test or monitor its runtime.`),
     ],
     hands: [
-      sql({ q: 'Rewrite to be **sargable**. The slow version is «SELECT claim_id, submitted_at, claim_amount FROM claims WHERE strftime(\'%Y-%m\', submitted_at) = \'2026-10\'». Write an equivalent query that keeps «submitted_at» bare (a half-open range). Sort by «submitted_at, claim_id».', tables: ['claims'], level: 1,
+      sql({ q: 'Rewrite to be **sargable**. The slow version is «SELECT claim_id, submitted_at, claim_amount FROM claims WHERE DATE_FORMAT(submitted_at, \'%Y-%m\') = \'2026-10\'». Write an equivalent query that keeps «submitted_at» bare (a half-open range). Sort by «submitted_at, claim_id».', tables: ['claims'], level: 1,
         solution: `SELECT claim_id, submitted_at, claim_amount
 FROM claims
 WHERE submitted_at >= '2026-10-01' AND submitted_at < '2026-11-01'
 ORDER BY submitted_at, claim_id` }),
-      sql({ q: 'Add an index and check the plan. Create an index «ix_claims_dealer_time» on «claims(dealer_id, submitted_at)», then run «EXPLAIN QUERY PLAN» for «SELECT claim_id FROM claims WHERE dealer_id = 4 AND submitted_at >= \'2026-06-01\'». The last statement\'s output is what is shown.', tables: ['claims'], level: 2,
+      sql({ q: 'Add an index and check the plan. Create an index «ix_claims_dealer_time» on «claims(dealer_id, submitted_at)», then run «EXPLAIN» for «SELECT claim_id FROM claims WHERE dealer_id = 4 AND submitted_at >= \'2026-06-01\'». The last statement\'s output is what is shown.', tables: ['claims'], level: 2,
         solution: `CREATE INDEX ix_claims_dealer_time ON claims(dealer_id, submitted_at);
-EXPLAIN QUERY PLAN SELECT claim_id FROM claims WHERE dealer_id = 4 AND submitted_at >= '2026-06-01'` }),
+EXPLAIN SELECT claim_id FROM claims WHERE dealer_id = 4 AND submitted_at >= '2026-06-01'` }),
     ],
   }),
 

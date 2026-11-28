@@ -83,7 +83,7 @@ LEFT JOIN service_requests s ON s.crf_id = c.crf_id
 LEFT JOIN pir p ON p.sr_id = s.sr_id
 LEFT JOIN claims cl ON cl.pir_id = p.pir_id
 LEFT JOIN credit_notes n ON n.claim_id = cl.claim_id;`, level: 2 }),
-      sql({ q: `Using the same chain, find the **average days from claim submission to credit note**, per dealer region. Return «region, avg_days» rounded to 1 decimal.`, tables: ['claims', 'credit_notes', 'dealers'], solution: `SELECT d.region, ROUND(AVG(julianday(n.issued_at) - julianday(date(cl.submitted_at))), 1) AS avg_days
+      sql({ q: `Using the same chain, find the **average days from claim submission to credit note**, per dealer region. Return «region, avg_days» rounded to 1 decimal.`, tables: ['claims', 'credit_notes', 'dealers'], solution: `SELECT d.region, ROUND(AVG(DATEDIFF(n.issued_at, cl.submitted_at)), 1) AS avg_days
 FROM claims cl
 JOIN credit_notes n ON n.claim_id = cl.claim_id
 JOIN dealers d ON d.dealer_id = cl.dealer_id
@@ -102,13 +102,13 @@ GROUP BY d.region;`, level: 2 }),
 
         **Querying point-in-time:** join the fact to the dimension on the natural key **and** «fact_date BETWEEN valid_from AND valid_to». Or, better, store the version's surrogate key in the fact at load time so no BETWEEN is needed.
 
-        Hash the tracked columns («md5(segment || region)») to detect changes cheaply.
+        Hash the tracked columns («MD5(CONCAT(segment, '|', region))») to detect changes cheaply.
       `),
-      sql({ q: `Point-in-time join: for every CRF of customers **3, 12 and 18**, show the customer's **segment as it was on the CRF date**, using «dim_customer_scd2» (match «date(created_at)» between «valid_from» and «valid_to»). Return «crf_id, customer_id, created_at, segment».`, tables: ['crf', 'dim_customer_scd2'], solution: `SELECT c.crf_id, c.customer_id, c.created_at, d.segment
+      sql({ q: `Point-in-time join: for every CRF of customers **3, 12 and 18**, show the customer's **segment as it was on the CRF date**, using «dim_customer_scd2» (match «DATE(created_at)» between «valid_from» and «valid_to»). Return «crf_id, customer_id, created_at, segment».`, tables: ['crf', 'dim_customer_scd2'], solution: `SELECT c.crf_id, c.customer_id, c.created_at, d.segment
 FROM crf c
 JOIN dim_customer_scd2 d
   ON d.customer_id = c.customer_id
- AND date(c.created_at) BETWEEN d.valid_from AND d.valid_to
+ AND DATE(c.created_at) BETWEEN d.valid_from AND d.valid_to
 WHERE c.customer_id IN (3, 12, 18);`, level: 3 }),
       sql({ q: `Current view of the SCD2 dimension: return «customer_id, segment, region» for current rows only.`, tables: ['dim_customer_scd2'], solution: `SELECT customer_id, segment, region FROM dim_customer_scd2 WHERE is_current = 1;` }),
       mcq('Finance restates Q3 by region and needs claims reported under the region the customer was in **at the time**. Which SCD type must «dim_customer.region» be?', ['Type 0', 'Type 1', 'Type 2', 'Type 3'], 2),

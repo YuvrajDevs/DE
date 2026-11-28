@@ -106,12 +106,12 @@ module.exports = {
     ],
     hands: [
       sql({ q: 'An **ELT** transformation done in SQL inside the warehouse: from the raw feed, count how many **distinct orders were created per day**. Use the date part of «updated_at» on «CREATED» events, and do not let duplicate deliveries inflate the count. Return «day, orders_created» sorted by «day».', tables: ['raw_orders_feed'], level: 1,
-        solution: `SELECT date(updated_at) AS day, COUNT(DISTINCT order_id) AS orders_created
+        solution: `SELECT DATE(updated_at) AS day, COUNT(DISTINCT order_id) AS orders_created
 FROM raw_orders_feed
 WHERE status = 'CREATED'
-GROUP BY date(updated_at)
+GROUP BY DATE(updated_at)
 ORDER BY day;`,
-        hint: 'Filter status = \'CREATED\', group by date(updated_at), and count DISTINCT order_id so duplicate events do not count twice.' }),
+        hint: 'Filter status = \'CREATED\', group by DATE(updated_at), and count DISTINCT order_id so duplicate events do not count twice.' }),
     ],
   }),
 
@@ -319,10 +319,10 @@ assert tumbling_counts([{'ts': 59}, {'ts': 60}], 60) == {0: 1, 60: 1}`,
         - Mention cost and support: streaming is always-on and needs on-call.`),
     ],
     hands: [
-      sql({ q: 'Measure **ingestion lag** on the raw feed: the minutes between «updated_at» (when the change happened) and «ingested_at» (when the pipeline received it). Return «avg_lag_min» (rounded to 1 dp), «max_lag_min» (rounded to 1 dp) and «late_events»: how many events took **more than 30 minutes**. Tip: in SQLite, «(julianday(a) - julianday(b)) * 1440» gives minutes.', tables: ['raw_orders_feed'], level: 2,
-        solution: `SELECT ROUND(AVG((julianday(ingested_at) - julianday(updated_at)) * 1440), 1) AS avg_lag_min,
-       ROUND(MAX((julianday(ingested_at) - julianday(updated_at)) * 1440), 1) AS max_lag_min,
-       SUM(CASE WHEN (julianday(ingested_at) - julianday(updated_at)) * 1440 > 30 THEN 1 ELSE 0 END) AS late_events
+      sql({ q: 'Measure **ingestion lag** on the raw feed: the minutes between «updated_at» (when the change happened) and «ingested_at» (when the pipeline received it). Return «avg_lag_min» (rounded to 1 dp), «max_lag_min» (rounded to 1 dp) and «late_events»: how many events took **more than 30 minutes**. Tip: «TIMESTAMPDIFF(MINUTE, start, end)» gives whole minutes between two timestamps.', tables: ['raw_orders_feed'], level: 2,
+        solution: `SELECT ROUND(AVG(TIMESTAMPDIFF(MINUTE, updated_at, ingested_at)), 1) AS avg_lag_min,
+       ROUND(MAX(TIMESTAMPDIFF(MINUTE, updated_at, ingested_at)), 1) AS max_lag_min,
+       SUM(CASE WHEN TIMESTAMPDIFF(MINUTE, updated_at, ingested_at) > 30 THEN 1 ELSE 0 END) AS late_events
 FROM raw_orders_feed;`,
         hint: 'Compute the lag expression once in your head, then wrap it in AVG, MAX and SUM(CASE WHEN … > 30 THEN 1 ELSE 0 END).' }),
     ],

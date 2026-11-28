@@ -66,7 +66,7 @@ module.exports = {
       | «'%Filter'» | ends with Filter |
       | «'%Engine%'» | contains Engine anywhere |
 
-      In SQLite, LIKE ignores upper/lower case for English letters.
+      In MySQL (with its default settings), LIKE ignores upper/lower case, so «'%filter%'» also finds "Filter". Postgres and Spark are case-sensitive.
     `, [
       sql({ q: 'Parts whose name **contains "Filter"**. Return «part_name».', tables: ['parts'], solution: `SELECT part_name FROM parts WHERE part_name LIKE '%Filter%';` }),
       sql({ q: 'Dealers whose name **starts with K**. Return «dealer_name, city».', tables: ['dealers'], solution: `SELECT dealer_name, city FROM dealers WHERE dealer_name LIKE 'K%';` }),
@@ -134,18 +134,21 @@ module.exports = {
     c('functions', 'Text and date functions', `
       Functions change values row by row:
 
-      | Function (SQLite) | Example | Gives |
+      | Function (MySQL style) | Example | Gives |
       |---|---|---|
       | «UPPER(x)», «LOWER(x)» | «UPPER('pune')» | PUNE |
       | «LENGTH(x)» | «LENGTH('Pune')» | 4 |
       | «ROUND(x, 2)» | «ROUND(3.14159, 2)» | 3.14 |
       | «DATE(ts)» | «DATE('2026-03-05 10:00')» | 2026-03-05 |
-      | «strftime('%Y-%m', ts)» | year-month | 2026-03 |
+      | «DATE_FORMAT(ts, '%Y-%m')» | year-month | 2026-03 |
+      | «YEAR(ts)», «MONTH(ts)» | «YEAR('2026-03-05')» | 2026 |
+      | «DATEDIFF(a, b)» | «DATEDIFF('2026-03-10', '2026-03-05')» | 5 (days) |
+      | «CONCAT(a, b)» | «CONCAT('D-', 14)» | D-14 |
 
-      Other databases use different names for dates (e.g. «DATE_TRUNC», «FORMAT_DATE»), but the idea is the same.
+      These are MySQL names. Other databases use different names for the same ideas (Spark: «date_format», Postgres: «to_char»), but the idea is the same.
     `, [
       sql({ q: 'Dealer names in **UPPER CASE**, with their city. Return a column «name» and «city».', tables: ['dealers'], solution: 'SELECT UPPER(dealer_name) AS name, city FROM dealers;' }),
-      sql({ q: 'Claims submitted in **March 2026**. Return «claim_id, submitted_at». Use «strftime».', tables: ['claims'], solution: `SELECT claim_id, submitted_at FROM claims WHERE strftime('%Y-%m', submitted_at) = '2026-03';`, hint: `strftime('%Y-%m', submitted_at) = '2026-03'` }),
+      sql({ q: 'Claims submitted in **March 2026**. Return «claim_id, submitted_at». Use «DATE_FORMAT».', tables: ['claims'], solution: `SELECT claim_id, submitted_at FROM claims WHERE DATE_FORMAT(submitted_at, '%Y-%m') = '2026-03';`, hint: `DATE_FORMAT(submitted_at, '%Y-%m') = '2026-03'` }),
     ]),
     // ---------------------------------------------------------------- aggregation
     c('aggregates', 'COUNT, SUM, AVG, MIN, MAX: summarise', `
@@ -351,7 +354,7 @@ module.exports = {
 
       «««sql
       WITH monthly AS (
-        SELECT strftime('%Y-%m', submitted_at) AS month, SUM(claim_amount) AS total
+        SELECT DATE_FORMAT(submitted_at, '%Y-%m') AS month, SUM(claim_amount) AS total
         FROM claims GROUP BY month
       )
       SELECT month, total,
@@ -361,7 +364,7 @@ module.exports = {
       »»»
       Month-over-month change, "time since the previous event", "did it go up?": all LAG.
     `, [
-      sql({ q: 'Monthly claim totals with the **previous month\'s total** next to them. Return «month, total, prev_total» (totals rounded to 2 decimals), oldest month first.', tables: ['claims'], solution: `WITH monthly AS (SELECT strftime('%Y-%m', submitted_at) AS month, ROUND(SUM(claim_amount), 2) AS total FROM claims GROUP BY month) SELECT month, total, LAG(total) OVER (ORDER BY month) AS prev_total FROM monthly ORDER BY month;`, ordered: true }),
+      sql({ q: 'Monthly claim totals with the **previous month\'s total** next to them. Return «month, total, prev_total» (totals rounded to 2 decimals), oldest month first.', tables: ['claims'], solution: `WITH monthly AS (SELECT DATE_FORMAT(submitted_at, '%Y-%m') AS month, ROUND(SUM(claim_amount), 2) AS total FROM claims GROUP BY month) SELECT month, total, LAG(total) OVER (ORDER BY month) AS prev_total FROM monthly ORDER BY month;`, ordered: true }),
       sql({ q: 'For **engine 1**, each sensor reading with the **change in temperature** since its previous reading. Return «ts, temperature_c, temp_change» (change rounded to 2 decimals), in time order.', tables: ['sensor_readings'], solution: 'SELECT ts, temperature_c, ROUND(temperature_c - LAG(temperature_c) OVER (ORDER BY ts), 2) AS temp_change FROM sensor_readings WHERE engine_id = 1 ORDER BY ts;', ordered: true }),
     ]),
     c('running', 'Running totals and moving averages', `
@@ -375,7 +378,7 @@ module.exports = {
       »»»
       Running totals and moving averages are common in reporting and in interview questions.
     `, [
-      sql({ q: 'Monthly claim totals with a **running (cumulative) total**. Return «month, total, running_total» (both rounded to 2 decimals), oldest month first.', tables: ['claims'], solution: `WITH monthly AS (SELECT strftime('%Y-%m', submitted_at) AS month, SUM(claim_amount) AS total FROM claims GROUP BY month) SELECT month, ROUND(total, 2) AS total, ROUND(SUM(total) OVER (ORDER BY month), 2) AS running_total FROM monthly ORDER BY month;`, ordered: true }),
+      sql({ q: 'Monthly claim totals with a **running (cumulative) total**. Return «month, total, running_total» (both rounded to 2 decimals), oldest month first.', tables: ['claims'], solution: `WITH monthly AS (SELECT DATE_FORMAT(submitted_at, '%Y-%m') AS month, SUM(claim_amount) AS total FROM claims GROUP BY month) SELECT month, ROUND(total, 2) AS total, ROUND(SUM(total) OVER (ORDER BY month), 2) AS running_total FROM monthly ORDER BY month;`, ordered: true }),
       sql({ q: 'For **engine 1**, the **moving average temperature over the last 3 readings** (current + 2 before). Return «ts, temperature_c, moving_avg» (rounded to 2 decimals), in time order.', tables: ['sensor_readings'], solution: 'SELECT ts, temperature_c, ROUND(AVG(temperature_c) OVER (ORDER BY ts ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS moving_avg FROM sensor_readings WHERE engine_id = 1 ORDER BY ts;', ordered: true }),
     ]),
     // ---------------------------------------------------------------- set operations and data checks

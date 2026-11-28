@@ -7,19 +7,19 @@ module.exports = [
     sql({ q: `Dealers that have **never** received a claim. Return «dealer_id, dealer_name».`, tables: ['dealers', 'claims'], solution: `SELECT d.dealer_id, d.dealer_name FROM dealers d WHERE NOT EXISTS (SELECT 1 FROM claims c WHERE c.dealer_id = d.dealer_id);`, hint: 'NOT EXISTS or LEFT JOIN … IS NULL.' }),
     sql({ q: `Engines per plant, **including plants with zero engines**. Return «plant_name, engines».`, tables: ['plants', 'engines'], solution: `SELECT p.plant_name, COUNT(e.engine_id) AS engines FROM plants p LEFT JOIN engines e ON e.plant_id = p.plant_id GROUP BY p.plant_name;`, hint: 'LEFT JOIN from plants and COUNT(e.engine_id), not COUNT(*).' }),
     sql({ q: `Top 3 customers by number of CRFs. Return «customer_name, crfs», highest first (ties broken by name).`, tables: ['crf', 'customers'], solution: `SELECT cu.customer_name, COUNT(*) AS crfs FROM crf c JOIN customers cu ON cu.customer_id = c.customer_id GROUP BY cu.customer_name ORDER BY crfs DESC, cu.customer_name LIMIT 3;`, ordered: true }),
-    sql({ q: `For each customer: first CRF date, last CRF date and number of CRFs. Return «customer_id, first_crf, last_crf, crfs» (dates as «date(created_at)»).`, tables: ['crf'], solution: `SELECT customer_id, MIN(date(created_at)) AS first_crf, MAX(date(created_at)) AS last_crf, COUNT(*) AS crfs FROM crf GROUP BY customer_id;` }),
-    sql({ q: `CRFs created on a **weekend** (Saturday or Sunday). Return «crf_id, created_at». Hint: «strftime('%w', d)» gives 0 = Sunday … 6 = Saturday.`, tables: ['crf'], solution: `SELECT crf_id, created_at FROM crf WHERE strftime('%w', created_at) IN ('0', '6');` }),
-    sql({ q: `Hourly pattern: number of CRFs created per **hour of day**. Return «hour, crfs» in hour order.`, tables: ['crf'], solution: `SELECT CAST(strftime('%H', created_at) AS INTEGER) AS hour, COUNT(*) AS crfs FROM crf GROUP BY hour ORDER BY hour;`, ordered: true }),
+    sql({ q: `For each customer: first CRF date, last CRF date and number of CRFs. Return «customer_id, first_crf, last_crf, crfs» (dates as «DATE(created_at)»).`, tables: ['crf'], solution: `SELECT customer_id, MIN(DATE(created_at)) AS first_crf, MAX(DATE(created_at)) AS last_crf, COUNT(*) AS crfs FROM crf GROUP BY customer_id;` }),
+    sql({ q: `CRFs created on a **weekend** (Saturday or Sunday). Return «crf_id, created_at». Hint: «DAYOFWEEK(d)» gives 1 = Sunday … 7 = Saturday.`, tables: ['crf'], solution: `SELECT crf_id, created_at FROM crf WHERE DAYOFWEEK(created_at) IN (1, 7);` }),
+    sql({ q: `Hourly pattern: number of CRFs created per **hour of day**. Return «hour, crfs» in hour order.`, tables: ['crf'], solution: `SELECT HOUR(created_at) AS hour, COUNT(*) AS crfs FROM crf GROUP BY hour ORDER BY hour;`, ordered: true }),
     sql({ q: `Conversion by dealer: % of each dealer's CRFs with status «'Converted'» (1 decimal). Return «dealer_id, crfs, converted_pct».`, tables: ['crf'], solution: `SELECT dealer_id, COUNT(*) AS crfs, ROUND(100.0 * SUM(CASE WHEN status = 'Converted' THEN 1 ELSE 0 END) / COUNT(*), 1) AS converted_pct FROM crf GROUP BY dealer_id;` }),
     sql({ q: `Engines with a **Field**-stage quality defect but **no CRF at all**. Return distinct «engine_id».`, tables: ['quality_defects', 'crf'], solution: `SELECT DISTINCT q.engine_id FROM quality_defects q WHERE q.stage = 'Field' AND NOT EXISTS (SELECT 1 FROM crf c WHERE c.engine_id = q.engine_id);`, level: 2 }),
   ]),
   set('bq2', 'sql2', [
-    sql({ q: `Second-highest «claim_amount» overall (one value). Use DENSE_RANK or ORDER BY … LIMIT/OFFSET.`, tables: ['claims'], solution: `SELECT claim_amount FROM (SELECT claim_amount, DENSE_RANK() OVER (ORDER BY claim_amount DESC) AS r FROM claims) WHERE r = 2;`, level: 2 }),
+    sql({ q: `Second-highest «claim_amount» overall (one value). Use DENSE_RANK or ORDER BY … LIMIT/OFFSET.`, tables: ['claims'], solution: `SELECT claim_amount FROM (SELECT claim_amount, DENSE_RANK() OVER (ORDER BY claim_amount DESC) AS r FROM claims) AS ranked WHERE r = 2;`, level: 2 }),
     sql({ q: `Running count of CRFs per customer over time: return «crf_id, customer_id, created_at, nth» where «nth» is 1 for the customer's first CRF, 2 for the second, etc.`, tables: ['crf'], solution: `SELECT crf_id, customer_id, created_at, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at, crf_id) AS nth FROM crf;`, level: 2 }),
     sql({ q: `Average days between consecutive CRFs **per engine**, only engines with at least 4 CRFs. Return «engine_id, avg_gap_days» (1 decimal).`, tables: ['crf'], solution: `WITH g AS (
-  SELECT engine_id, julianday(created_at) - julianday(LAG(created_at) OVER (PARTITION BY engine_id ORDER BY created_at)) AS gap FROM crf
+  SELECT engine_id, TIMESTAMPDIFF(SECOND, LAG(created_at) OVER (PARTITION BY engine_id ORDER BY created_at), created_at) / 86400 AS gap FROM crf
 )
-SELECT engine_id, ROUND(AVG(gap), 1) AS avg_gap_days FROM g GROUP BY engine_id HAVING COUNT(*) >= 4;`, level: 3, hint: 'LAG in a CTE, then AVG(gap) and HAVING COUNT(*) >= 4 (COUNT(*) counts CRFs, including the first with a NULL gap).' }),
+SELECT engine_id, ROUND(AVG(gap), 1) AS avg_gap_days FROM g GROUP BY engine_id HAVING COUNT(*) >= 4;`, level: 3, hint: 'Gap = TIMESTAMPDIFF(SECOND, previous, current) / 86400 with LAG, in a CTE; then AVG(gap) and HAVING COUNT(*) >= 4 (COUNT(*) counts CRFs, including the first with a NULL gap).' }),
     sql({ q: `Parts with **more defects than the average part**. Return «part_id, defects».`, tables: ['quality_defects'], solution: `WITH d AS (SELECT part_id, COUNT(*) AS defects FROM quality_defects GROUP BY part_id)
 SELECT part_id, defects FROM d WHERE defects > (SELECT AVG(defects) FROM d);`, level: 2 }),
     sql({ q: `Semi-additive measure: total «qty_on_hand» per plant **on the latest snapshot date only** (do not sum across dates). Return «plant_id, qty».`, tables: ['inventory'], solution: `SELECT plant_id, SUM(qty_on_hand) AS qty FROM inventory WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory) GROUP BY plant_id;`, level: 2 }),
@@ -34,13 +34,13 @@ WHERE s.plant_id = 1 AND s.snapshot_date = '2026-09-30' AND o.snapshot_date = '2
 )
 SELECT country, supplier_name, ROUND(po_value, 2) FROM v WHERE r = 1;`, level: 3 }),
     sql({ q: `Employees who earn **more than their manager**. Return «employee, manager».`, tables: ['employees'], solution: `SELECT e.name AS employee, m.name AS manager FROM employees e JOIN employees m ON m.emp_id = e.manager_id WHERE e.salary > m.salary;`, level: 2 }),
-    sql({ q: `Highest-paid employee **per plant**. Return «plant_id, name, salary».`, tables: ['employees'], solution: `SELECT plant_id, name, salary FROM (SELECT plant_id, name, salary, RANK() OVER (PARTITION BY plant_id ORDER BY salary DESC) AS r FROM employees) WHERE r = 1;`, level: 2 }),
+    sql({ q: `Highest-paid employee **per plant**. Return «plant_id, name, salary».`, tables: ['employees'], solution: `SELECT plant_id, name, salary FROM (SELECT plant_id, name, salary, RANK() OVER (PARTITION BY plant_id ORDER BY salary DESC) AS r FROM employees) AS ranked WHERE r = 1;`, level: 2 }),
     sql({ q: `**Pareto**: dealers by total claim amount (desc) with the cumulative share of all claim amount (1 decimal). Return «dealer_id, total, cum_pct» in that order.`, tables: ['claims'], solution: `WITH t AS (SELECT dealer_id, SUM(claim_amount) AS total FROM claims GROUP BY dealer_id)
 SELECT dealer_id, ROUND(total, 2) AS total,
        ROUND(100.0 * SUM(total) OVER (ORDER BY total DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) / SUM(total) OVER (), 1) AS cum_pct
 FROM t ORDER BY total DESC;`, ordered: true, level: 3 }),
-    sql({ q: `Service requests that took **longer than the average for their priority**. Return «sr_id, priority, days» (1 decimal), closed SRs only.`, tables: ['service_requests'], solution: `WITH d AS (SELECT sr_id, priority, julianday(closed_at) - julianday(opened_at) AS days FROM service_requests WHERE closed_at IS NOT NULL)
-SELECT sr_id, priority, ROUND(days, 1) FROM d WHERE days > (SELECT AVG(days) FROM d x WHERE x.priority = d.priority);`, level: 2 }),
+    sql({ q: `Service requests that took **longer than the average for their priority**. Return «sr_id, priority, days» (1 decimal), closed SRs only.`, tables: ['service_requests'], solution: `WITH d AS (SELECT sr_id, priority, TIMESTAMPDIFF(SECOND, opened_at, closed_at) / 86400 AS days FROM service_requests WHERE closed_at IS NOT NULL)
+SELECT sr_id, priority, ROUND(days, 1) AS days FROM d WHERE days > (SELECT AVG(days) FROM d x WHERE x.priority = d.priority);`, level: 2 }),
     sql({ q: `Gaps & islands on telemetry: per engine, the **longest run of consecutive readings above 85°C**. Return «engine_id, longest_run» for engines with at least one such reading.`, tables: ['sensor_readings'], solution: `WITH r AS (
   SELECT engine_id, ts, temperature_c > 85 AS hot,
          ROW_NUMBER() OVER (PARTITION BY engine_id ORDER BY ts) AS rn
@@ -48,7 +48,7 @@ SELECT sr_id, priority, ROUND(days, 1) FROM d WHERE days > (SELECT AVG(days) FRO
 ), h AS (
   SELECT engine_id, rn - ROW_NUMBER() OVER (PARTITION BY engine_id ORDER BY ts) AS grp FROM r WHERE hot = 1
 )
-SELECT engine_id, MAX(n) AS longest_run FROM (SELECT engine_id, grp, COUNT(*) AS n FROM h GROUP BY engine_id, grp) GROUP BY engine_id;`, level: 3, hint: 'Number all readings, then number only the hot ones; the difference is constant inside a streak.' }),
+SELECT engine_id, MAX(n) AS longest_run FROM (SELECT engine_id, grp, COUNT(*) AS n FROM h GROUP BY engine_id, grp) AS runs GROUP BY engine_id;`, level: 3, hint: 'Number all readings, then number only the hot ones; the difference is constant inside a streak.' }),
     sql({ q: `Reconciliation: credit notes whose «amount» does not equal the claim's «approved_amount». Return «claim_id, approved_amount, cn_amount».`, tables: ['claims', 'credit_notes'], solution: `SELECT c.claim_id, c.approved_amount, n.amount AS cn_amount FROM claims c JOIN credit_notes n ON n.claim_id = c.claim_id WHERE ABS(COALESCE(c.approved_amount, 0) - n.amount) > 0.005;`, level: 2 }),
     sql({ q: `Rank dealers by **approval rate** (Approved + Partially Approved ÷ all claims) among dealers with at least 8 claims. Return «dealer_id, approval_rate» (2 decimals) and «rnk» using RANK.`, tables: ['claims'], solution: `WITH a AS (
   SELECT dealer_id, 1.0 * SUM(CASE WHEN status IN ('Approved', 'Partially Approved') THEN 1 ELSE 0 END) / COUNT(*) AS rate
@@ -56,8 +56,8 @@ SELECT engine_id, MAX(n) AS longest_run FROM (SELECT engine_id, grp, COUNT(*) AS
 )
 SELECT dealer_id, ROUND(rate, 2) AS approval_rate, RANK() OVER (ORDER BY rate DESC) AS rnk FROM a;`, level: 3 }),
     sql({ q: `Monthly **cohort**: for customers grouped by the month of their first CRF, count customers per cohort month. Return «cohort_month, customers».`, tables: ['crf'], solution: `SELECT cohort_month, COUNT(*) AS customers FROM (
-  SELECT customer_id, strftime('%Y-%m', MIN(created_at)) AS cohort_month FROM crf GROUP BY customer_id
-) GROUP BY cohort_month;`, level: 2 }),
+  SELECT customer_id, DATE_FORMAT(MIN(created_at), '%Y-%m') AS cohort_month FROM crf GROUP BY customer_id
+) AS firsts GROUP BY cohort_month;`, level: 2 }),
   ]),
   set('bpy', 'python', [
     py({ q: `Write «word_counts(notes)» returning a dict of lowercase word → count across a list of technician notes. Split on non-letters.`, starter: 'import re\n\ndef word_counts(notes):\n    pass\n', tests: `r = word_counts(["Oil leak near pump.", "oil LEAK again!"])

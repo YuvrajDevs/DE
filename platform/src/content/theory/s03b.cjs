@@ -190,14 +190,14 @@ ORDER BY customer_id;`,
       mcq('Facts are joined to an SCD2 dealer dimension on the natural key «dealer_code» only. What happens?', ['Correct results', 'Each fact matches every historical version of its dealer, multiplying rows', 'Facts are dropped', 'The query fails'], 1, 'Join on the surrogate key stored on the fact, or on natural key plus the validity date range.'),
     ],
     hands: [
-      sql({ q: '**A star-schema query** on the practice data: treat «claims» as the fact, «dealers» as a dimension and the month of «submitted_at» as the date dimension. Return «region, month» («strftime(\'%Y-%m\', submitted_at)») and «claimed» (sum of claim_amount, 2 dp) for **2026**, sorted by «region», then «month».', tables: ['claims', 'dealers'], level: 2,
-        solution: `SELECT d.region, strftime('%Y-%m', c.submitted_at) AS month, ROUND(SUM(c.claim_amount), 2) AS claimed
+      sql({ q: '**A star-schema query** on the practice data: treat «claims» as the fact, «dealers» as a dimension and the month of «submitted_at» as the date dimension. Return «region, month» («DATE_FORMAT(submitted_at, \'%Y-%m\')») and «claimed» (sum of claim_amount, 2 dp) for **2026**, sorted by «region», then «month».', tables: ['claims', 'dealers'], level: 2,
+        solution: `SELECT d.region, DATE_FORMAT(c.submitted_at, '%Y-%m') AS month, ROUND(SUM(c.claim_amount), 2) AS claimed
 FROM claims c
 JOIN dealers d ON d.dealer_id = c.dealer_id
 WHERE c.submitted_at >= '2026-01-01' AND c.submitted_at < '2027-01-01'
-GROUP BY d.region, strftime('%Y-%m', c.submitted_at)
+GROUP BY d.region, DATE_FORMAT(c.submitted_at, '%Y-%m')
 ORDER BY d.region, month;`,
-        hint: 'Filter 2026 with a range on submitted_at, group by region and strftime(\'%Y-%m\', submitted_at).' }),
+        hint: 'Filter 2026 with a range on submitted_at, group by region and DATE_FORMAT(submitted_at, \'%Y-%m\').' }),
     ],
   }),
 

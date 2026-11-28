@@ -185,7 +185,7 @@ module.exports = {
         solution: `SELECT COUNT(*) AS engine_rows,
        COUNT(DISTINCT engine_id) AS distinct_engines,
        COUNT(DISTINCT customer_id) AS customers,
-       (SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM engines GROUP BY customer_id)) AS max_engines_per_customer
+       (SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM engines GROUP BY customer_id) AS per_customer) AS max_engines_per_customer
 FROM engines;`,
         hint: 'COUNT(*), COUNT(DISTINCT …), and a subquery for the max engines per customer.' }),
     ],
@@ -249,7 +249,7 @@ FROM engines;`,
       sql({ q: '**Grain check before a join.** Before joining claims to «credit_notes» and summing claim amounts, check the join cardinality. Return one row: «claims_with_notes» (distinct claim_id in credit_notes), «credit_notes» (rows) and «max_notes_per_claim». If max > 1, the join would fan out and double-count claim amounts.', tables: ['credit_notes'], level: 2,
         solution: `SELECT COUNT(DISTINCT claim_id) AS claims_with_notes,
        COUNT(*) AS credit_notes,
-       (SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM credit_notes GROUP BY claim_id)) AS max_notes_per_claim
+       (SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM credit_notes GROUP BY claim_id) AS per_claim) AS max_notes_per_claim
 FROM credit_notes;`,
         hint: 'COUNT(DISTINCT claim_id), COUNT(*), and MAX of per-claim counts in a subquery.' }),
     ],

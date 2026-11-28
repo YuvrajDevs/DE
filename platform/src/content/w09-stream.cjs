@@ -121,7 +121,7 @@ result = (last3.groupBy("engine_id")
     lesson('t8', 'Running real Spark, Kafka and Airflow yourself', 15, [
       learn('What this arcade simulates, and how to run the real thing', `
         **In this arcade**
-        - SQL runs on **SQLite** compiled to WebAssembly, a real database engine inside your browser.
+        - SQL runs on **SQLite** compiled to WebAssembly, a real database engine inside your browser. You write **MySQL-style** SQL: a small compatibility layer adds MySQL's functions (DATE_FORMAT, DATEDIFF, TIMESTAMPDIFF, DATE_ADD, IF, ON DUPLICATE KEY UPDATE).
         - Python runs on **Pyodide**: real CPython in the browser.
         - PySpark runs on a **teaching implementation of the PySpark API** written in Python. Your code is identical to real PySpark; the engine underneath is single-machine. Real Spark needs a Java runtime and runs as many processes, which a browser can't host.
 

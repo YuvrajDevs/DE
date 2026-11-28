@@ -10,7 +10,7 @@ let SQL = null, baseBytes = null, pyodide = null, pyReady = null;
 let sqlReady = null;
 function initSql() {
   if (!sqlReady) sqlReady = (async () => {
-    importScripts(BASE + 'vendor/sql/sql-wasm.js');
+    importScripts(BASE + 'vendor/sql/sql-wasm.js', BASE + 'mysql-compat.js');
     const lib = await self.initSqlJs({ locateFile: f => BASE + 'vendor/sql/' + f });
     const ddl = await (await fetch(BASE + 'datasets.sql')).text();
     const db = new lib.Database();
@@ -22,7 +22,8 @@ function initSql() {
   return sqlReady;
 }
 
-function freshDb() { return new SQL.Database(baseBytes); }
+// Practice SQL is MySQL style: register MySQL functions and translate MySQL-only syntax (see mysql-compat.js)
+function freshDb() { const db = new SQL.Database(baseBytes); self.MySQLCompat.register(db); return db; }
 
 function execAll(db, code) {
   // Returns the LAST statement that produced columns (like a SQL console).
@@ -35,8 +36,8 @@ function execAll(db, code) {
 function runSql(code, check) {
   const db = freshDb();
   try {
-    let out = execAll(db, code);
-    if (check) out = execAll(db, check);
+    let out = execAll(db, self.MySQLCompat.translate(code));
+    if (check) out = execAll(db, self.MySQLCompat.translate(check));
     return out;
   } finally { db.close(); }
 }

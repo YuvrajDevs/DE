@@ -801,7 +801,7 @@ function editor(id, value, lang, onRun) {
   return ta;
 }
 async function codeCard(card, c, ctx, fb, foot, kind) {
-  const label = { sql: 'SQL · SQLite dialect', py: 'Python 3.12', spark: 'PySpark 3.5 API · spark, F, Window, T preloaded' }[kind];
+  const label = { sql: 'SQL · MySQL style', py: 'Python 3.12', spark: 'PySpark 3.5 API · spark, F, Window, T preloaded' }[kind];
   card.append(h('div', { class: 'q md', html: md(c.q) }));
   if (c.tables) card.append(await schemaChips(c.tables));
   const draftKey = 'draft:' + c._id;

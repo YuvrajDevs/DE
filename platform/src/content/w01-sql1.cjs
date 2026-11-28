@@ -18,7 +18,7 @@ module.exports = world('sql1', 'SQL Foundations', 'highest priority',
         | «sensor_readings» | IoT telemetry every 5 minutes |
         | «parts», «suppliers», «purchase_orders», «inventory», «quality_defects» | supply chain and quality |
 
-        The engine is **SQLite**. It supports CTEs, window functions, UPSERT and JSON. Dates are stored as text like «'2026-11-25 14:02:00'», and «date()», «strftime()» and «julianday()» work on them.
+        Write SQL in **MySQL style** (MySQL 8): CTEs, window functions, «DATE_FORMAT», «DATEDIFF», «TIMESTAMPDIFF», «DATE_ADD», «CONCAT», «IF» and «INSERT … ON DUPLICATE KEY UPDATE» all work. Dates are stored as text like «'2026-11-25 14:02:00'».
       `),
       learn('Anatomy of a query', `
         «««sql
@@ -74,11 +74,11 @@ module.exports = world('sql1', 'SQL Foundations', 'highest priority',
       `),
       sql({ q: `Build an **ageing bucket** for every service request: days between «opened_at» and «closed_at»; if it is still open, use «'2026-11-25'» as the end date. Buckets: «'0-7'», «'8-15'», «'16+'». Return «sr_id, bucket».`, tables: ['service_requests'], solution: `SELECT sr_id,
   CASE
-    WHEN julianday(COALESCE(closed_at, '2026-11-25')) - julianday(opened_at) <= 7 THEN '0-7'
-    WHEN julianday(COALESCE(closed_at, '2026-11-25')) - julianday(opened_at) <= 15 THEN '8-15'
+    WHEN DATEDIFF(COALESCE(closed_at, '2026-11-25'), opened_at) <= 7 THEN '0-7'
+    WHEN DATEDIFF(COALESCE(closed_at, '2026-11-25'), opened_at) <= 15 THEN '8-15'
     ELSE '16+'
   END AS bucket
-FROM service_requests;`, hint: 'julianday(end) - julianday(start) gives days. COALESCE supplies the end date for open rows.', level: 2 }),
+FROM service_requests;`, hint: 'DATEDIFF(end, start) gives the days between two dates. COALESCE supplies the end date for open rows.', level: 2 }),
       sql({ q: 'Show each claim with an «effective_amount»: «approved_amount» when it exists, otherwise 0. Return «claim_id, status, effective_amount».', tables: ['claims'], solution: `SELECT claim_id, status, COALESCE(approved_amount, 0) AS effective_amount FROM claims;` }),
       mcq('What is «NULL OR TRUE» in SQL three-valued logic?', ['NULL', 'TRUE', 'FALSE', 'Error'], 1, 'OR needs one TRUE to be TRUE, so the unknown side doesn\'t matter. «NULL AND TRUE» is NULL, «NULL AND FALSE» is FALSE.'),
       mcq(`«SELECT * FROM t WHERE region NOT IN ('North', NULL)» returns…`, ['All non-North rows', 'No rows at all', 'Only NULL regions', 'An error'], 1, `Classic trap: «x NOT IN (..., NULL)» becomes «x <> 'North' AND x <> NULL», and the second part is unknown. A NULL inside NOT IN wipes out the whole result. Use NOT EXISTS instead.`),
@@ -102,15 +102,15 @@ FROM service_requests;`, hint: 'julianday(end) - julianday(start) gives days. CO
       `),
       sql({ q: 'Claims per status: return «status», number of claims, and total «claim_amount» rounded to 2 decimals. Order by number of claims descending.', tables: ['claims'], solution: `SELECT status, COUNT(*) AS n, ROUND(SUM(claim_amount), 2) AS total FROM claims GROUP BY status ORDER BY n DESC;`, ordered: true }),
       sql({ q: `For each dealer, return «dealer_id», total claims, and number of **approved** claims (status «'Approved'» only) using conditional aggregation. Only dealers with at least 10 claims.`, tables: ['claims'], solution: `SELECT dealer_id, COUNT(*) AS total, SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END) AS approved FROM claims GROUP BY dealer_id HAVING COUNT(*) >= 10;`, hint: 'SUM(CASE WHEN ... THEN 1 ELSE 0 END), and HAVING COUNT(*) >= 10.', level: 2 }),
-      sql({ q: `Monthly CRF volume: return month as «'YYYY-MM'» (from «created_at») and the number of CRFs, in month order.`, tables: ['crf'], solution: `SELECT strftime('%Y-%m', created_at) AS month, COUNT(*) AS crfs FROM crf GROUP BY month ORDER BY month;`, ordered: true, hint: "strftime('%Y-%m', created_at)" }),
+      sql({ q: `Monthly CRF volume: return month as «'YYYY-MM'» (from «created_at») and the number of CRFs, in month order.`, tables: ['crf'], solution: `SELECT DATE_FORMAT(created_at, '%Y-%m') AS month, COUNT(*) AS crfs FROM crf GROUP BY month ORDER BY month;`, ordered: true, hint: "DATE_FORMAT(created_at, '%Y-%m')" }),
       mcq('Which query is **invalid** in standard SQL?', [
         'SELECT region, COUNT(*) FROM dealers GROUP BY region',
         'SELECT region, city, COUNT(*) FROM dealers GROUP BY region',
         'SELECT COUNT(*) FROM dealers',
         'SELECT region FROM dealers GROUP BY region HAVING COUNT(*) > 1',
-      ], 1, '«city» is neither grouped nor aggregated: which city should represent the group? Postgres, Spark and Snowflake raise an error. SQLite and old MySQL silently pick one, which is a dangerous habit.'),
+      ], 1, '«city» is neither grouped nor aggregated: which city should represent the group? Postgres, Spark and Snowflake raise an error. SQLite and MySQL without ONLY_FULL_GROUP_BY silently pick one, which is a dangerous habit.'),
       tf('«WHERE» is evaluated before «GROUP BY», and «HAVING» after it.', true, 'That is why WHERE can\'t see aggregates and is cheaper: it shrinks the data before grouping.'),
-      sql({ q: 'Average days from CRF creation to service request opening, per issue type. Return «issue_type» and the average in days rounded to 2 decimals.', tables: ['crf', 'service_requests'], solution: `SELECT c.issue_type, ROUND(AVG(julianday(s.opened_at) - julianday(c.created_at)), 2) AS avg_days FROM crf c JOIN service_requests s ON s.crf_id = c.crf_id GROUP BY c.issue_type;`, level: 2, hint: 'You will need a JOIN between crf and service_requests on crf_id.' }),
+      sql({ q: 'Average days from CRF creation to service request opening, per issue type. Return «issue_type» and the average in days rounded to 2 decimals.', tables: ['crf', 'service_requests'], solution: `SELECT c.issue_type, ROUND(AVG(TIMESTAMPDIFF(SECOND, c.created_at, s.opened_at) / 86400), 2) AS avg_days FROM crf c JOIN service_requests s ON s.crf_id = c.crf_id GROUP BY c.issue_type;`, level: 2, hint: 'JOIN crf to service_requests on crf_id. For fractional days use TIMESTAMPDIFF(SECOND, start, end) / 86400.' }),
     ]),
     lesson('s4', 'Joins', 20, [
       viz('join', 'Play with every join type', 'Two tiny tables: A has keys 1, 2, 3, NULL and B has keys 2, 3, 3, 4, NULL. Switch join types and watch which rows survive.', { target: 'anti', task: 'Find the join that returns only the rows of A that have NO partner in B (the "orphans").' }),
@@ -172,24 +172,26 @@ GROUP BY d.dealer_name;`, 5, 'The join to quality_defects is on the wrong key (e
       order('Put the logical evaluation order in sequence.', ['FROM / JOIN', 'WHERE', 'GROUP BY', 'HAVING', 'SELECT', 'ORDER BY', 'LIMIT']),
     ]),
     lesson('s6', 'Dates, strings and casting', 15, [
-      learn('Date and string toolkit (SQLite vs others)', `
-        | Need | SQLite (this arcade) | Spark SQL / Snowflake / Postgres |
+      learn('Date and string toolkit (MySQL style vs others)', `
+        | Need | MySQL (write this here) | Spark SQL / Postgres |
         |---|---|---|
-        | month bucket | «strftime('%Y-%m', ts)» | «date_trunc('month', ts)» / «date_format(ts,'yyyy-MM')» |
-        | date part | «date(ts)» | «CAST(ts AS DATE)» / «to_date(ts)» |
-        | days between | «julianday(b) - julianday(a)» | «datediff(b, a)» |
-        | add days | «date(ts, '+7 day')» | «date_add(ts, 7)» |
-        | year | «strftime('%Y', ts)» | «year(ts)» |
-        | concat | «a || ' - ' || b» | «concat(a,' - ',b)» / «||» |
-        | substring | «substr(s, 1, 3)» | «substring(s,1,3)» |
-        | trim / case | «trim(s), upper(s), lower(s)» | same |
-        | cast | «CAST(x AS INTEGER)» | «CAST(x AS INT)» |
+        | month bucket | «DATE_FORMAT(ts, '%Y-%m')» | «date_format(ts,'yyyy-MM')» / «date_trunc('month', ts)» |
+        | date part | «DATE(ts)» | «to_date(ts)» / «CAST(ts AS DATE)» |
+        | days between | «DATEDIFF(b, a)» | «datediff(b, a)» / «b - a» |
+        | hours or minutes between | «TIMESTAMPDIFF(HOUR, a, b)» | «(unix_timestamp(b) - unix_timestamp(a)) / 3600» |
+        | add days | «DATE_ADD(ts, INTERVAL 7 DAY)» | «date_add(ts, 7)» / «ts + INTERVAL '7 days'» |
+        | year, month, hour | «YEAR(ts)», «MONTH(ts)», «HOUR(ts)» | «year(ts)», «month(ts)», «hour(ts)» |
+        | concat | «CONCAT(a, ' - ', b)» | «concat(a,' - ',b)» / «a || b» |
+        | substring | «SUBSTRING(s, 1, 3)», «LEFT(s, 3)» | «substring(s,1,3)» |
+        | trim / case | «TRIM(s)», «UPPER(s)», «LOWER(s)» | same |
+        | if / else in one line | «IF(cond, a, b)» | «CASE WHEN cond THEN a ELSE b END» |
+        | cast | «CAST(x AS SIGNED)», «CAST(x AS DECIMAL(10,2))» | «CAST(x AS INT)» |
 
         Interviews rarely care about dialect. Say *"in Spark I'd use date_trunc"* and write what works.
       `),
-      sql({ q: 'Late purchase orders: received **after** the expected date. Return «po_id», «supplier_id» and days late (integer). Ignore POs not yet received.', tables: ['purchase_orders'], solution: `SELECT po_id, supplier_id, CAST(julianday(received_date) - julianday(expected_date) AS INTEGER) AS days_late FROM purchase_orders WHERE received_date > expected_date;`, level: 2 }),
-      sql({ q: 'Supplier on-time rate: for each supplier, the percentage of **received** POs that arrived on or before «expected_date», rounded to 1 decimal. Return «supplier_name, on_time_pct».', tables: ['purchase_orders', 'suppliers'], solution: `SELECT s.supplier_name, ROUND(100.0 * SUM(CASE WHEN p.received_date <= p.expected_date THEN 1 ELSE 0 END) / COUNT(*), 1) AS on_time_pct FROM purchase_orders p JOIN suppliers s ON s.supplier_id = p.supplier_id WHERE p.received_date IS NOT NULL GROUP BY s.supplier_name;`, level: 2, hint: 'Multiply by 100.0 (not 100) to avoid integer division.' }),
-      mcq('In many SQL engines, «SELECT 7 / 2» returns…', ['3.5', '3', '4', 'Error'], 1, 'Integer division truncates. Use «7 * 1.0 / 2» or «CAST(7 AS DOUBLE) / 2». This is a classic source of rates that come out as 0.'),
-      sql({ q: `Build a readable label for each engine: «serial_no || ' (' || model || ')'», e.g. «APX100037 (L9)». Return «engine_id, label» for plant 1 only.`, tables: ['engines'], solution: `SELECT engine_id, serial_no || ' (' || model || ')' AS label FROM engines WHERE plant_id = 1;` }),
+      sql({ q: 'Late purchase orders: received **after** the expected date. Return «po_id», «supplier_id» and days late (integer). Ignore POs not yet received.', tables: ['purchase_orders'], solution: `SELECT po_id, supplier_id, DATEDIFF(received_date, expected_date) AS days_late FROM purchase_orders WHERE received_date > expected_date;`, level: 2 }),
+      sql({ q: 'Supplier on-time rate: for each supplier, the percentage of **received** POs that arrived on or before «expected_date», rounded to 1 decimal. Return «supplier_name, on_time_pct».', tables: ['purchase_orders', 'suppliers'], solution: `SELECT s.supplier_name, ROUND(100.0 * SUM(CASE WHEN p.received_date <= p.expected_date THEN 1 ELSE 0 END) / COUNT(*), 1) AS on_time_pct FROM purchase_orders p JOIN suppliers s ON s.supplier_id = p.supplier_id WHERE p.received_date IS NOT NULL GROUP BY s.supplier_name;`, level: 2, hint: 'Count on-time POs with SUM(CASE … THEN 1 ELSE 0 END), divide by COUNT(*), multiply by 100.' }),
+      mcq('In PostgreSQL or SQL Server, «SELECT 7 / 2» returns…', ['3.5', '3', '4', 'Error'], 1, 'Integer division truncates there. (MySQL returns 3.5000; use «DIV» for whole-number division.) When writing for other engines, use «7 * 1.0 / 2». This is a classic source of rates that come out as 0.'),
+      sql({ q: `Build a readable label for each engine with «CONCAT(serial_no, ' (', model, ')')», e.g. «APX100037 (L9)». Return «engine_id, label» for plant 1 only.`, tables: ['engines'], solution: `SELECT engine_id, CONCAT(serial_no, ' (', model, ')') AS label FROM engines WHERE plant_id = 1;` }),
     ]),
   ]);

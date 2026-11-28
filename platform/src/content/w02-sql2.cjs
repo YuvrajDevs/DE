@@ -10,7 +10,7 @@ module.exports = world('sql2', 'Advanced SQL', 'interview core',
         «««sql
         WITH sr_durations AS (            -- step 1: one row per closed SR
           SELECT sr_id, crf_id,
-                 julianday(closed_at) - julianday(opened_at) AS days
+                 DATEDIFF(closed_at, opened_at) AS days
           FROM service_requests
           WHERE closed_at IS NOT NULL
         ),
@@ -109,7 +109,7 @@ SELECT engine_id, ts, temperature_c, prev_temp FROM x WHERE temperature_c - prev
        ROUND(AVG(temperature_c) OVER (ORDER BY ts ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS ma3
 FROM sensor_readings WHERE engine_id = 7 ORDER BY ts;`, ordered: true, level: 2 }),
       sql({ q: `Share of each dealer in total claim volume: return «dealer_id», number of claims, and percent of all claims (1 decimal) using a window over an aggregate.`, tables: ['claims'], solution: `SELECT dealer_id, COUNT(*) AS n, ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS pct FROM claims GROUP BY dealer_id;`, level: 3, hint: 'Windows run after GROUP BY, so SUM(COUNT(*)) OVER () is legal.' }),
-      mcq('Time between consecutive service requests opened for the same CRF customer is best computed with…', ['LEAD/LAG', 'RANK', 'GROUP BY + MAX', 'CROSS JOIN'], 0, '«julianday(opened_at) - julianday(LAG(opened_at) OVER (PARTITION BY customer ORDER BY opened_at))»'),
+      mcq('Time between consecutive service requests opened for the same CRF customer is best computed with…', ['LEAD/LAG', 'RANK', 'GROUP BY + MAX', 'CROSS JOIN'], 0, '«TIMESTAMPDIFF(HOUR, LAG(opened_at) OVER (PARTITION BY customer ORDER BY opened_at), opened_at)»'),
     ]),
     lesson('a4', 'Patterns: dedup, gaps & islands, funnels, pivots', 25, [
       learn('Four patterns that keep coming back', `
@@ -133,12 +133,12 @@ LEFT JOIN claims cl ON cl.pir_id = p.pir_id
 GROUP BY c.issue_type;`, level: 3, hint: 'LEFT JOIN down the chain so CRFs that stop early are still counted, and use COUNT(DISTINCT ...).' }),
       sql({ q: `Gaps & islands: in «engine_daily_status», find each engine's **longest streak of consecutive running days** («is_running = 1»). Return «engine_id, longest_streak».`, tables: ['engine_daily_status'], solution: `WITH r AS (
   SELECT engine_id, day,
-         julianday(day) - ROW_NUMBER() OVER (PARTITION BY engine_id ORDER BY day) AS grp
+         DATEDIFF(day, '2000-01-01') - ROW_NUMBER() OVER (PARTITION BY engine_id ORDER BY day) AS grp
   FROM engine_daily_status WHERE is_running = 1
 ), streaks AS (
   SELECT engine_id, grp, COUNT(*) AS len FROM r GROUP BY engine_id, grp
 )
-SELECT engine_id, MAX(len) AS longest_streak FROM streaks GROUP BY engine_id;`, level: 3, hint: 'Within a streak of consecutive days, julianday(day) - ROW_NUMBER() is constant. Group by it.' }),
+SELECT engine_id, MAX(len) AS longest_streak FROM streaks GROUP BY engine_id;`, level: 3, hint: 'Within a streak of consecutive days, the day number (DATEDIFF(day, some fixed date)) minus ROW_NUMBER() stays constant. Group by it.' }),
       sql({ q: `Pivot: one row per dealer with columns «approved, partially_approved, rejected, submitted» counting claims in each status.`, tables: ['claims'], solution: `SELECT dealer_id,
   SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END) AS approved,
   SUM(CASE WHEN status = 'Partially Approved' THEN 1 ELSE 0 END) AS partially_approved,
@@ -147,7 +147,7 @@ SELECT engine_id, MAX(len) AS longest_streak FROM streaks GROUP BY engine_id;`, 
 FROM claims GROUP BY dealer_id;`, level: 2 }),
       sql({ q: `Find **exact duplicate deliveries** in «raw_orders_feed»: rows with the same «order_id, status, updated_at» appearing more than once. Return «order_id, status, updated_at, copies».`, tables: ['raw_orders_feed'], solution: `SELECT order_id, status, updated_at, COUNT(*) AS copies FROM raw_orders_feed GROUP BY order_id, status, updated_at HAVING COUNT(*) > 1;`, level: 2 }),
       sql({ q: `Month-over-month: monthly CRF counts with the previous month's count and the % change (1 decimal). Return «month, crfs, prev, pct_change» in month order.`, tables: ['crf'], solution: `WITH m AS (
-  SELECT strftime('%Y-%m', created_at) AS month, COUNT(*) AS crfs FROM crf GROUP BY month
+  SELECT DATE_FORMAT(created_at, '%Y-%m') AS month, COUNT(*) AS crfs FROM crf GROUP BY month
 )
 SELECT month, crfs, LAG(crfs) OVER (ORDER BY month) AS prev,
        ROUND(100.0 * (crfs - LAG(crfs) OVER (ORDER BY month)) / LAG(crfs) OVER (ORDER BY month), 1) AS pct_change
@@ -178,7 +178,7 @@ SELECT emp_id, name, depth FROM r;`, level: 3 }),
       sql({ q: `Generate a **date spine**: every date from 2026-11-01 to 2026-11-07 (7 rows, one column). Date spines let you report zero-activity days instead of silently skipping them.`, tables: [], solution: `WITH RECURSIVE d(day) AS (
   SELECT '2026-11-01'
   UNION ALL
-  SELECT date(day, '+1 day') FROM d WHERE day < '2026-11-07'
+  SELECT DATE_ADD(day, INTERVAL 1 DAY) FROM d WHERE day < '2026-11-07'
 )
 SELECT day FROM d;`, ordered: true, level: 2 }),
     ]),
@@ -191,12 +191,12 @@ SELECT day FROM d;`, ordered: true, level: 2 }),
         »»»
         **UPSERT** (insert or update if the key exists) is the heart of incremental loading:
         «««sql
-        -- SQLite / Postgres
+        -- MySQL: insert, or update the existing row when the key (order_id) already exists
         INSERT INTO orders_current (order_id, status, amount, updated_at)
         SELECT order_id, status, amount, updated_at FROM staging
-        ON CONFLICT(order_id) DO UPDATE SET
-          status = excluded.status, amount = excluded.amount, updated_at = excluded.updated_at
-        WHERE excluded.updated_at > orders_current.updated_at;
+        ON DUPLICATE KEY UPDATE
+          status = VALUES(status), amount = VALUES(amount), updated_at = VALUES(updated_at);
+        -- VALUES(col) means "the value we tried to insert". (Postgres/SQLite write the same idea as ON CONFLICT … DO UPDATE.)
         »»»
         «««sql
         -- Delta Lake / Snowflake / SQL Server: MERGE
@@ -209,17 +209,20 @@ SELECT day FROM d;`, ordered: true, level: 2 }),
 
         **Transactions** («BEGIN … COMMIT / ROLLBACK») make a group of statements all-or-nothing (ACID). Delta and Iceberg bring the same guarantee to files on the lake.
       `),
-      sql({ q: `Upsert: load the **latest status per order** from «raw_orders_feed» into «orders_current» (key «order_id») with «INSERT … ON CONFLICT DO UPDATE», only overwriting when the incoming «updated_at» is newer. The checker then reads the whole table.`, tables: ['raw_orders_feed', 'orders_current'], check: 'SELECT order_id, status, amount, updated_at FROM orders_current', solution: `WITH latest AS (
+      sql({ q: `Upsert: load the **latest status per order** from «raw_orders_feed» into «orders_current» (key «order_id») with «INSERT … ON DUPLICATE KEY UPDATE», only overwriting when the incoming «updated_at» is newer. The checker then reads the whole table.`, tables: ['raw_orders_feed', 'orders_current'], check: 'SELECT order_id, status, amount, updated_at FROM orders_current', solution: `INSERT INTO orders_current (order_id, status, amount, updated_at)
+SELECT order_id, status, amount, updated_at
+FROM (
   SELECT order_id, status, amount, updated_at,
          ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC, ingested_at DESC) AS rn
   FROM raw_orders_feed
-)
-INSERT INTO orders_current (order_id, status, amount, updated_at)
-SELECT order_id, status, amount, updated_at FROM latest WHERE rn = 1
-ON CONFLICT(order_id) DO UPDATE SET
-  status = excluded.status, amount = excluded.amount, updated_at = excluded.updated_at
-WHERE excluded.updated_at > orders_current.updated_at;`, level: 3, hint: 'Deduplicate with ROW_NUMBER first (one source row per key), then INSERT ... SELECT ... ON CONFLICT(order_id) DO UPDATE.' }),
-      sql({ q: `Watermark-based incremental load: insert into «orders_current» only feed rows with «updated_at» **after** the watermark stored in «etl_watermarks» (pipeline «'orders'»), latest per order, then move the watermark to the max loaded «updated_at». The checker reads the watermark table.`, tables: ['raw_orders_feed', 'orders_current', 'etl_watermarks'], check: 'SELECT pipeline, last_loaded_at FROM etl_watermarks', solution: `WITH new_rows AS (
+) AS latest
+WHERE rn = 1
+ON DUPLICATE KEY UPDATE
+  status     = IF(VALUES(updated_at) > updated_at, VALUES(status), status),
+  amount     = IF(VALUES(updated_at) > updated_at, VALUES(amount), amount),
+  updated_at = GREATEST(updated_at, VALUES(updated_at));`, level: 3, hint: 'Deduplicate with ROW_NUMBER first (one source row per key). Then ON DUPLICATE KEY UPDATE with IF(VALUES(updated_at) > updated_at, new value, old value) for each column, and update updated_at last.' }),
+      sql({ q: `Watermark-based incremental load: insert into «orders_current» only feed rows with «updated_at» **after** the watermark stored in «etl_watermarks» (pipeline «'orders'»), latest per order, then move the watermark to the max loaded «updated_at». The checker reads the watermark table.`, tables: ['raw_orders_feed', 'orders_current', 'etl_watermarks'], check: 'SELECT pipeline, last_loaded_at FROM etl_watermarks', solution: `INSERT INTO orders_current (order_id, status, amount, updated_at)
+WITH new_rows AS (
   SELECT * FROM raw_orders_feed
   WHERE updated_at > (SELECT last_loaded_at FROM etl_watermarks WHERE pipeline = 'orders')
 ), latest AS (
@@ -227,9 +230,8 @@ WHERE excluded.updated_at > orders_current.updated_at;`, level: 3, hint: 'Dedupl
          ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC, ingested_at DESC) AS rn
   FROM new_rows
 )
-INSERT INTO orders_current (order_id, status, amount, updated_at)
 SELECT order_id, status, amount, updated_at FROM latest WHERE rn = 1
-ON CONFLICT(order_id) DO UPDATE SET status = excluded.status, amount = excluded.amount, updated_at = excluded.updated_at;
+ON DUPLICATE KEY UPDATE status = VALUES(status), amount = VALUES(amount), updated_at = VALUES(updated_at);
 UPDATE etl_watermarks
 SET last_loaded_at = (SELECT MAX(updated_at) FROM raw_orders_feed WHERE updated_at > last_loaded_at)
 WHERE pipeline = 'orders';`, level: 3, hint: 'Two statements: the upsert filtered by the watermark, then an UPDATE of etl_watermarks to MAX(updated_at).' }),
@@ -238,20 +240,20 @@ WHERE pipeline = 'orders';`, level: 3, hint: 'Two statements: the upsert filtere
     ]),
     lesson('a7', 'Query performance', 15, [
       learn('Why queries are slow, and what to do', `
-        **Row stores (OLTP, Postgres, SQLite)**
+        **Row stores (OLTP, Postgres, MySQL)**
         - **Index** = sorted lookup structure (B-tree) on columns. Turns full scans into seeks for selective «WHERE», «JOIN» keys and «ORDER BY».
         - Indexes speed reads and slow writes. Don't index everything.
-        - **Sargable** predicates can use an index: «WHERE created_at >= '2026-11-01'». Non-sargable ones can't: «WHERE strftime('%Y', created_at) = '2026'» wraps the column in a function.
+        - **Sargable** predicates can use an index: «WHERE created_at >= '2026-11-01'». Non-sargable ones can't: «WHERE YEAR(created_at) = 2026» wraps the column in a function.
 
         **Columnar / distributed (Spark, Snowflake, Databricks)**
         - No classic indexes. Speed comes from **reading less**: select only needed columns, filter on **partition/cluster columns** (pruning), let Parquet min/max stats skip blocks.
         - Big costs are **shuffles** (joins, GROUP BY, DISTINCT, ORDER BY over the network) and **skew**.
         - Pre-aggregate before joining, broadcast small dimensions, avoid «SELECT *», avoid «DISTINCT» as a band-aid for bad joins.
 
-        Always read the plan: «EXPLAIN QUERY PLAN» (SQLite), «EXPLAIN ANALYZE» (Postgres), «df.explain()» (Spark), Query Profile (Snowflake).
+        Always read the plan: «EXPLAIN» (MySQL), «EXPLAIN ANALYZE» (Postgres), «df.explain()» (Spark), Query Profile (Snowflake).
       `),
       multi('Which changes typically make a warehouse query faster?', ['Selecting only the columns you need', 'Filtering on the partition column', 'Wrapping the filter column in a function', 'Aggregating before a large join', 'Adding DISTINCT to hide join duplicates'], [0, 1, 3], 'Functions on filter columns defeat pruning/indexes. DISTINCT after a fan-out hides a bug and adds a full shuffle.'),
-      mcq('Which predicate is sargable (can use an index on «created_at»)?', [`strftime('%Y-%m', created_at) = '2026-11'`, `created_at >= '2026-11-01' AND created_at < '2026-12-01'`, `substr(created_at, 1, 7) = '2026-11'`, `created_at || '' = '2026-11-01'`], 1, 'A bare column compared with a range can seek in the index. Transforming the column forces evaluating every row.'),
+      mcq('Which predicate is sargable (can use an index on «created_at»)?', [`DATE_FORMAT(created_at, '%Y-%m') = '2026-11'`, `created_at >= '2026-11-01' AND created_at < '2026-12-01'`, `LEFT(created_at, 7) = '2026-11'`, `CONCAT(created_at, '') = '2026-11-01'`], 1, 'A bare column compared with a range can seek in the index. Transforming the column forces evaluating every row.'),
       bug('This daily job got 10× slower after the claims table grew. Which line is the main problem?', `SELECT d.region, COUNT(DISTINCT c.claim_id) AS claims
 FROM claims c
 JOIN dealers d ON d.dealer_id = c.dealer_id

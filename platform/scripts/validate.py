@@ -65,6 +65,14 @@ def run_py(code, tests, spark=False):
 
 fails = 0; n = 0; empties = []
 sets = [l for w in C['worlds'] for l in w['lessons']] + C.get('practice', []) + [{'id': 'sql50:' + k['id'], 'cards': k['questions']} for k in C.get('sql50', {}).get('concepts', [])] + [{'id': 'py50:' + k['id'], 'cards': k['questions']} for k in C.get('py50', {}).get('concepts', [])] + [{'id': 'bank:' + m['id'], 'cards': m.get('bank', [])} for m in C.get('modules', [])] + [{'id': 'theory:' + t['id'], 'cards': sum((t.get(k, []) for k in ('check', 'scenarios', 'interview', 'hands')), [])} for sec in C.get('theory', {}).get('sections', []) for t in sec['topics']]
+# SQL runs through Node exactly like the browser (sql.js + MySQL-style compat layer)
+import subprocess, tempfile
+sql_jobs = [{'tag': f"{l['id']}#{i}", 'code': c['solution'], 'check': c.get('check')} for l in sets for i, c in enumerate(l['cards']) if c['t'] == 'sql']
+with tempfile.TemporaryDirectory() as td:
+    fi, fo = os.path.join(td, 'in.json'), os.path.join(td, 'out.json')
+    json.dump(sql_jobs, open(fi, 'w'))
+    subprocess.run(['node', os.path.join(ROOT, 'scripts', 'sqlcheck.cjs'), fi, fo], check=True)
+    SQLRES = {r['tag']: r for r in json.load(open(fo))}
 if True:
     for l in sets:
         for i, c in enumerate(l['cards']):
@@ -72,7 +80,9 @@ if True:
             try:
                 if c['t'] == 'sql':
                     n += 1
-                    cols, rows = run_sql(c['solution'], c.get('check'))
+                    r = SQLRES[f"{l['id']}#{i}"]
+                    if not r['ok']: raise Exception(r['error'])
+                    rows = r['rows']
                     if not rows and not c.get('allowEmpty'): empties.append(tag + ' :: ' + c['q'][:70])
                     if c.get('starter') and 'starter_ok' in c: pass
                 elif c['t'] == 'py':

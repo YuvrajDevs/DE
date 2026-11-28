@@ -145,7 +145,7 @@ fs.writeFileSync(path.join(DIST, 'content.json'), JSON.stringify({ worlds, plan,
 
 // ---- syntax-check every inlined script
 import vm from 'node:vm';
-for (const f of ['viz.js', 'viz2.js', 'viz3.js', 'app.js', 'engine-worker.js']) new vm.Script(fs.readFileSync(path.join(SRC, f), 'utf8'), { filename: f });
+for (const f of ['viz.js', 'viz2.js', 'viz3.js', 'app.js', 'engine-worker.js', 'mysql-compat.js']) new vm.Script(fs.readFileSync(path.join(SRC, f), 'utf8'), { filename: f });
 
 // ---- page
 let html = fs.readFileSync(path.join(SRC, 'shell.html'), 'utf8');
@@ -159,5 +159,5 @@ const fullDoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><met
 fs.writeFileSync(path.join(DIST, 'index.html'), fullDoc);   // standalone site (Vercel, any static host, local dev)
 fs.writeFileSync(path.join(DIST, 'dev.html'), fullDoc);     // kept for old links
 fs.writeFileSync(path.join(DIST, 'artifact.html'), html);   // claude.ai artifact page (the host adds the document skeleton)
-for (const f of ['engine-worker.js', 'pyspark_shim.py', 'datasets.sql']) fs.copyFileSync(path.join(SRC, f), path.join(DIST, f));
+for (const f of ['engine-worker.js', 'mysql-compat.js', 'pyspark_shim.py', 'datasets.sql']) fs.copyFileSync(path.join(SRC, f), path.join(DIST, f));
 console.log(`built: ${worlds.length} worlds, ${ids.size} lessons, ${cards} cards`, types, `${plan.length} plan days, ${glossary.length} glossary terms`);

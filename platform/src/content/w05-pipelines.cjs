@@ -38,7 +38,7 @@ module.exports = world('pipes', 'ETL/ELT and Pipelines', 'required skill',
       sql({ q: `Snapshot-diff CDC: «orders_current» is yesterday's target. Using the latest status per order from «raw_orders_feed», classify each order as «'INSERT'» (not in target), «'UPDATE'» (in target with a different status) or «'SAME'». Return «order_id, change_type».`, tables: ['raw_orders_feed', 'orders_current'], solution: `WITH latest AS (
   SELECT order_id, status FROM (
     SELECT order_id, status, ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC, ingested_at DESC) AS rn
-    FROM raw_orders_feed) WHERE rn = 1
+    FROM raw_orders_feed) AS ranked WHERE rn = 1
 )
 SELECT l.order_id,
        CASE WHEN t.order_id IS NULL THEN 'INSERT'

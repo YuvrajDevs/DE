@@ -144,7 +144,7 @@ module.exports = {
       sql({ q: 'The raw orders feed is what a pipeline receives: every status change is an event, and some events arrived **twice**. In one query, return «events» (total rows), «orders» (distinct «order_id») and «duplicate_events»: rows that repeat an earlier row with the same «order_id», «status» and «updated_at». This is the first thing a data engineer measures in a new feed.', tables: ['raw_orders_feed'], level: 2,
         solution: `SELECT COUNT(*) AS events,
        COUNT(DISTINCT order_id) AS orders,
-       COUNT(*) - (SELECT COUNT(*) FROM (SELECT DISTINCT order_id, status, updated_at FROM raw_orders_feed)) AS duplicate_events
+       COUNT(*) - (SELECT COUNT(*) FROM (SELECT DISTINCT order_id, status, updated_at FROM raw_orders_feed) AS d) AS duplicate_events
 FROM raw_orders_feed;`,
         hint: 'duplicate_events = total rows minus the number of distinct (order_id, status, updated_at) combinations.' }),
     ],

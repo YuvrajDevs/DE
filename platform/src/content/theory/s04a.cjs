@@ -329,7 +329,7 @@ assert upsert([], [], 'id') == []`,
 FROM (
   SELECT *, ROW_NUMBER() OVER (PARTITION BY order_id, status, updated_at ORDER BY ingested_at, event_id) AS rn
   FROM raw_orders_feed
-)
+) AS ranked
 WHERE rn = 1
 ORDER BY event_id;`,
         hint: 'PARTITION BY order_id, status, updated_at; ORDER BY ingested_at, event_id (tie-breaker); keep rn = 1.' }),

@@ -51,12 +51,12 @@ module.exports = {
       tf('A missing reading always means the engine was switched off.', false, 'It could be a connectivity gap; use status signals to tell them apart.'),
     ],
     hands: [
-      sql({ q: '**Downsample telemetry** for a dashboard: hourly rollups per engine from «sensor_readings» with «hour» («strftime(\'%Y-%m-%d %H:00\', ts)»), «readings», «avg_temp» (1 dp), «min_oil» (min «oil_pressure_kpa»), «max_rpm». Return only **engine_id 1 and 2**, sorted by «engine_id», «hour».', tables: ['sensor_readings'], level: 2,
-        solution: `SELECT engine_id, strftime('%Y-%m-%d %H:00', ts) AS hour, COUNT(*) AS readings,
+      sql({ q: '**Downsample telemetry** for a dashboard: hourly rollups per engine from «sensor_readings» with «hour» («DATE_FORMAT(ts, \'%Y-%m-%d %H:00\')»), «readings», «avg_temp» (1 dp), «min_oil» (min «oil_pressure_kpa»), «max_rpm». Return only **engine_id 1 and 2**, sorted by «engine_id», «hour».', tables: ['sensor_readings'], level: 2,
+        solution: `SELECT engine_id, DATE_FORMAT(ts, '%Y-%m-%d %H:00') AS hour, COUNT(*) AS readings,
        ROUND(AVG(temperature_c), 1) AS avg_temp, MIN(oil_pressure_kpa) AS min_oil, MAX(rpm) AS max_rpm
 FROM sensor_readings
 WHERE engine_id IN (1, 2)
-GROUP BY engine_id, strftime('%Y-%m-%d %H:00', ts)
+GROUP BY engine_id, DATE_FORMAT(ts, '%Y-%m-%d %H:00')
 ORDER BY engine_id, hour;`,
         hint: 'GROUP BY engine_id and the hour string; aggregate with COUNT, AVG, MIN, MAX.' }),
     ],
