@@ -254,4 +254,39 @@ table("dim_customer_scd2", "customer_sk INTEGER PRIMARY KEY, customer_id INTEGER
 table("toy_a", "id INTEGER, val TEXT", [(1, "a1"), (2, "a2"), (3, "a3"), (None, "a_null")])
 table("toy_b", "id INTEGER, val TEXT", [(2, "b2"), (3, "b3"), (3, "b3_dup"), (4, "b4"), (None, "b_null")])
 
+# ---- Cummins interview patterns (small, hand-made so every edge case is present)
+table("engine_shipments", "engine_id TEXT PRIMARY KEY, model TEXT, ship_date TEXT", [
+    ("E-101", "X15", "2025-11-20"), ("E-102", "X15", "2026-01-10"), ("E-103", "B6.7", "2026-02-14"),
+    ("E-104", "L9", "2026-03-03"), ("E-105", "X15", "2026-04-22"), ("E-106", "B6.7", "2026-05-30"),
+    ("E-107", "L9", "2026-06-18"), ("E-108", "X12", "2026-07-07"), ("E-109", "X12", "2025-12-29")])
+table("service_logs", "log_id INTEGER PRIMARY KEY, engine_id TEXT, service_date TEXT", [
+    (1, "E-101", "2026-02-01"), (2, "E-102", "2026-04-15"), (3, "E-102", "2026-08-01"),
+    (4, "E-104", "2025-12-30"), (5, "E-106", "2026-09-12"), (6, "E-108", "2026-10-02")])
+wc = []
+for i, (plant, status, cost) in enumerate(
+    [("PUN", "APPROVED", 12000), ("PUN", "APPROVED", 8000)] + [("PUN", "REJECTED", 500)] * 11 + [("PUN", "PENDING", 3000)] +
+    [("JAM", "APPROVED", 15000)] * 3 + [("JAM", "REJECTED", 700)] * 4 +
+    [("COL", "APPROVED", 5000), ("COL", "APPROVED", 4500)] + [("COL", "REJECTED", 900)] * 12 +
+    [("DEW", "REJECTED", 400)] * 13, start=1):
+    wc.append((i, plant, status, cost))
+table("warranty_claims", "claim_id INTEGER PRIMARY KEY, plant_code TEXT, status TEXT, claim_cost REAL", wc)
+table("raw_telemetry", "row_id INTEGER PRIMARY KEY, event_id TEXT, engine_id TEXT, rpm INTEGER, coolant_temp REAL, event_ts TEXT", [
+    (1, "ev-1", "E-101", 1500, 88.5, "2026-11-29 10:00:00"), (2, "ev-2", "E-101", 1520, 88.9, "2026-11-29 10:01:00"),
+    (3, "ev-2", "E-101", 1520, 89.0, "2026-11-29 10:01:05"), (4, "ev-3", "E-102", 1800, 91.2, "2026-11-29 10:00:00"),
+    (5, "ev-3", "E-102", 1800, 91.2, "2026-11-29 10:00:00"), (6, "ev-4", "E-102", 1810, 91.5, "2026-11-29 10:02:00"),
+    (7, "ev-5", "E-103", 1200, 85.0, "2026-11-29 10:00:00"), (8, "ev-5", "E-103", 1210, 85.3, "2026-11-29 10:00:09"),
+    (9, "ev-5", "E-103", 1215, 85.4, "2026-11-29 10:00:12")])
+table("part_failures", "region TEXT, part_code TEXT, failure_count INTEGER", [
+    ("North", "P-10", 40), ("North", "P-11", 40), ("North", "P-12", 25), ("North", "P-13", 10),
+    ("South", "P-10", 33), ("South", "P-14", 21), ("South", "P-15", 21), ("South", "P-16", 5),
+    ("West", "P-11", 50), ("West", "P-12", 18), ("West", "P-17", 12)])
+table("cycle_readings", "engine_id TEXT, cycle_num INTEGER, exhaust_temp REAL", [
+    ("E-101", 1, 600), ("E-101", 2, 605), ("E-101", 3, 630), ("E-101", 4, 628), ("E-101", 5, 655),
+    ("E-102", 1, 590), ("E-102", 2, 596), ("E-102", 3, 601), ("E-102", 4, 640),
+    ("E-103", 1, 610), ("E-103", 2, 609)])
+table("stg_sales", "sale_id INTEGER PRIMARY KEY, dealer_id INTEGER, amount REAL", [
+    (1, 10, 5000), (2, 11, 7500), (3, 12, 1200), (4, 10, 9900), (5, 13, 300), (6, 11, 4100)])
+table("dim_sales", "sale_id INTEGER PRIMARY KEY, dealer_id INTEGER, amount REAL", [
+    (1, 10, 5000), (2, 11, 7000), (3, 12, 1200), (5, 13, 300), (7, 14, 800)])
+
 print("\n".join(out))

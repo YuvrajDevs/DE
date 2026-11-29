@@ -8,7 +8,7 @@ const c = (id, title, md, questions) => ({ id, title, md: learn(title, md).md, q
 module.exports = {
   id: 'sql50',
   title: 'SQL in 50',
-  blurb: 'SQL from zero to interview level: 25 concepts, each with a short explainer and 2 practice queries. Jump to any step, in any order.',
+  blurb: 'SQL from zero to interview level: 25 concepts, each with a short explainer and 2 practice queries, then 6 Cummins interview patterns (taught first, then a warm-up and the exact question type). Jump to any step, in any order.',
   concepts: [
     // ---------------------------------------------------------------- basics
     c('select', 'SELECT: show columns from a table', `
@@ -397,5 +397,7 @@ module.exports = {
       sql({ q: 'One list of **every city** we operate in: dealer cities and plant cities together, each city once, A to Z. Return «city».', tables: ['dealers', 'plants'], solution: 'SELECT city FROM dealers UNION SELECT city FROM plants ORDER BY city;', ordered: true }),
       sql({ q: 'Reconcile: take the **latest status of each order** from «raw_orders_feed» and return the orders whose «order_id, status» are **not** in «orders_current» (missing there, or a different status). Return «order_id, status».', tables: ['raw_orders_feed', 'orders_current'], solution: 'WITH latest AS (SELECT order_id, status, ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY updated_at DESC) AS rn FROM raw_orders_feed) SELECT order_id, status FROM latest WHERE rn = 1 EXCEPT SELECT order_id, status FROM orders_current;', hint: 'Latest row per order with ROW_NUMBER, then EXCEPT the target table.' }),
     ]),
+    // ---------------------------------------------------------------- Cummins DE 1 interview patterns
+    ...require('./sql50-cummins.cjs'),
   ],
 };

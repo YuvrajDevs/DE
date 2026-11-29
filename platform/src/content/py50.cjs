@@ -7,7 +7,7 @@ const c = (id, title, md, questions) => ({ id, title, md: learn(title, md).md, q
 module.exports = {
   id: 'py50',
   title: 'Python in 50',
-  blurb: 'Python from zero to DE 1 interview level: 25 concepts, each with a short explainer and 2 exercises that are checked automatically. Every example uses data-engineering data: claims, dealers and engine readings.',
+  blurb: 'Python from zero to DE 1 interview level: 25 concepts, each with a short explainer and 2 auto-checked exercises, then 6 Cummins interview patterns (taught first, then a warm-up and the exact question type).',
   concepts: [
     // ---------------------------------------------------------------- 1-6: basics
     c('run', 'Running code, print and comments', `
@@ -659,5 +659,7 @@ module.exports = {
       py({ q: 'Write «join_region(claims, dealers)». Add a «"region"» key to each claim dict (from the dealer with the same «"dealer"» code), using «"Unknown"» when the dealer isn\'t found. Return the list of claims. (This is a LEFT JOIN.)', starter: 'def join_region(claims, dealers):\n    pass', solution: 'def join_region(claims, dealers):\n    region = {d["dealer"]: d["region"] for d in dealers}\n    out = []\n    for c in claims:\n        out.append({**c, "region": region.get(c["dealer"], "Unknown")})\n    return out', tests: 'claims = [{"id": 1, "dealer": "A"}, {"id": 2, "dealer": "Z"}]\ndealers = [{"dealer": "A", "region": "West"}]\nassert join_region(claims, dealers) == [{"id": 1, "dealer": "A", "region": "West"}, {"id": 2, "dealer": "Z", "region": "Unknown"}]', hint: 'Build a dealer -> region dict first, then look up each claim with .get(code, "Unknown").' }),
       py({ q: 'Write «approved_total_by_region(claims)» where each claim has «"region"», «"status"» and «"amount"». Return a dict of region → total amount of **Approved** claims only, with totals rounded to 2 decimals.', starter: 'def approved_total_by_region(claims):\n    pass', solution: 'def approved_total_by_region(claims):\n    totals = {}\n    for c in claims:\n        if c["status"] != "Approved":\n            continue\n        totals[c["region"]] = totals.get(c["region"], 0) + c["amount"]\n    return {k: round(v, 2) for k, v in totals.items()}', tests: 'rows = [{"region": "West", "status": "Approved", "amount": 100.555}, {"region": "West", "status": "Rejected", "amount": 999}, {"region": "North", "status": "Approved", "amount": 50}, {"region": "West", "status": "Approved", "amount": 10}]\nassert approved_total_by_region(rows) == {"West": 110.56, "North": 50}', hint: 'Filter (skip non-Approved), group with a dict, then round each total.' }),
     ]),
+    // ---------------------------------------------------------------- Cummins DE 1 interview patterns
+    ...require('./py50-cummins.cjs'),
   ],
 };
