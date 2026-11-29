@@ -1136,8 +1136,8 @@ routes.practice = (main, arg) => {
     const due = dueItems().length;
     main.append(h('div', { class: 'section-head', style: { marginTop: 0 } }, h('h2', null, 'Practice')),
       h('div', { class: 'big-actions', style: { marginBottom: '18px' } },
-        h('a', { href: '#sql50', class: 'feature' }, h('b', null, 'SQL in 50'), h('span', null, `Zero to interview level: 25 concepts, 50 queries. ${Object.values(S.sql50 || {}).filter(v => v === 'ok').length} solved`)),
-        h('a', { href: '#py50', class: 'feature' }, h('b', null, 'Python in 50'), h('span', null, `Zero to DE 1 level: 25 concepts, 50 exercises. ${Object.values(S.py50 || {}).filter(v => v === 'ok').length} solved`)),
+        h('a', { href: '#sql50', class: 'feature' }, h('b', null, 'SQL in 50'), h('span', null, `Zero to interview level: 25 concepts + 6 Cummins patterns, 63 queries. ${Object.values(S.sql50 || {}).filter(v => v === 'ok').length} solved`)),
+        h('a', { href: '#py50', class: 'feature' }, h('b', null, 'Python in 50'), h('span', null, `Zero to DE 1 level: 25 concepts + 6 Cummins patterns, 62 exercises. ${Object.values(S.py50 || {}).filter(v => v === 'ok').length} solved`)),
         h('a', { href: '#review' }, h('b', null, 'Review'), h('span', null, due ? `${due} question(s) you missed are due` : 'Nothing due today')),
         h('a', { href: '#speed' }, h('b', null, '90-second quiz'), h('span', null, `Answer as many as you can. Best: ${S.speedBest}`)),
         h('a', { href: '#interview' }, h('b', null, 'Mock interview'), h('span', null, 'A timed practice interview')),
@@ -1443,8 +1443,8 @@ function tabView(tab) {
     const T = TABS[tab];
     const total = groups.reduce((a, g) => a + g.items.length, 0);
     const top = tab === 'handson' ? h('div', { class: 'big-actions', style: { marginBottom: '14px' } },
-        h('a', { href: '#sql50', class: 'feature' }, h('b', null, 'SQL in 50'), h('span', null, 'Zero to interview level: 25 concepts, 50 queries, any order')),
-        h('a', { href: '#py50', class: 'feature' }, h('b', null, 'Python in 50'), h('span', null, 'Zero to DE 1 level: 25 concepts, 50 exercises, any order')),
+        h('a', { href: '#sql50', class: 'feature' }, h('b', null, 'SQL in 50'), h('span', null, 'Zero to interview level: 25 concepts + 6 Cummins patterns, 63 queries, any order')),
+        h('a', { href: '#py50', class: 'feature' }, h('b', null, 'Python in 50'), h('span', null, 'Zero to DE 1 level: 25 concepts + 6 Cummins patterns, 62 exercises, any order')),
         h('a', { href: '#arena' }, h('b', null, 'Free coding space'), h('span', null, 'Try any SQL, Python or PySpark on the practice data')),
         h('a', { href: '#projects' }, h('b', null, 'Project builds'), h('span', null, 'Turbofan and NHTSA, step by step')))
       : tab === 'interview' ? h('div', { class: 'big-actions', style: { marginBottom: '14px' } },
