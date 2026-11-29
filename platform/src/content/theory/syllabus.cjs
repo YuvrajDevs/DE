@@ -67,18 +67,21 @@ const out = {
       ['orch', 'Orchestration'], ['airflow', 'Airflow in depth'], ['dbt', 'dbt and transformation in the warehouse'], ['backfill', 'Backfills and reprocessing'], ['late', 'Late-arriving and out-of-order data'], ['observ', 'Observability'], ['lineage', 'Lineage'], ['sla', 'Data SLAs'], ['reliab', 'Reliability and fault tolerance'],
     ]),
     S('distributed', 5, 'Distributed systems and big data', 'Why one computer is not enough, and the new problems you get when you use many.', [
+      ['zero7', 'Start here: big data from zero'],
       ['bigdata', 'What is big data? The 5 Vs'], ['distcomp', 'Distributed computing'], ['diststore', 'Distributed storage'], ['cluster', 'Cluster architecture: nodes, drivers, workers'],
       ['parallel', 'Parallel processing and partitioning'], ['shuffle', 'Shuffling'], ['skew', 'Data skew'], ['faulttol', 'Fault tolerance and replication'],
       ['tputlat', 'Throughput vs latency'], ['eventual', 'Eventual consistency'], ['cap', 'CAP theorem'], ['semantics', 'At-most-once, at-least-once, exactly-once'],
       ['sizing', 'Back-of-envelope sizing'], ['sysdesign', 'Designing a data pipeline end to end'],
     ]),
     S('kafka', 6, 'Apache Kafka (concepts)', 'The log that sits in the middle of event-driven companies.', [
+      ['zero8', 'Start here: Kafka from zero'],
       ['kafkawhat', 'What Kafka is and event-driven architecture'], ['brokers', 'Brokers, topics and partitions'], ['prodcons', 'Producers, consumers and consumer groups'],
       ['offsets', 'Offsets'], ['kreplication', 'Replication, leaders and followers'], ['retention', 'Retention and compaction'], ['ordering', 'Ordering guarantees'],
       ['kvsmq', 'Kafka vs traditional message queues'], ['ksemantics', 'Kafka delivery semantics'],
       ['schemareg', 'Schema registry and event schema evolution'], ['lagscale', 'Consumer lag, rebalancing and scaling'], ['statefulstream', 'Stateful streaming: windows, watermarks, state and joins'], ['connect', 'Kafka Connect and Debezium'],
     ]),
     S('spark', 7, 'Apache Spark (concepts)', 'How one program runs over hundreds of machines, and why some code is fast and some is slow.', [
+      ['zero9', 'Start here: Spark, streaming and Delta from zero'], ['zerotools', 'Start here: the computer tools the project uses'],
       ['sparkwhat', 'What Spark is and why'], ['sparkarch', 'Driver and executors'], ['rdddf', 'RDDs vs DataFrames'], ['lazy', 'Transformations, actions and lazy evaluation'],
       ['dag', 'DAG execution, jobs, stages, tasks'], ['narrowwide', 'Narrow vs wide transformations'], ['cache', 'Caching and persistence'],
       ['sparkft', 'Fault tolerance in Spark'], ['sparksql', 'Spark SQL and the optimiser'], ['sss', 'Structured Streaming'],
