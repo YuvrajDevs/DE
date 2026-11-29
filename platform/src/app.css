@@ -853,3 +853,6 @@ main { padding-block: 32px 80px; }
 .depth-bar { margin: 4px 0 18px; justify-content: flex-start; }
 .level-tag { font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); }
 .level-tag.core { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
+.theory-md figure.shot { margin: 14px 0 18px; }
+.theory-md figure.shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line, #ccc); border-radius: 8px; }
+.theory-md figure.shot figcaption { font-size: .88em; opacity: .8; margin-top: 6px; }
