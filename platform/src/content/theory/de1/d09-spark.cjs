@@ -276,8 +276,63 @@ module.exports = {
     - **Watermark:** how long to wait for late events before finalising a time window, e.g. withWatermark("event_time", "10 minutes"). It also lets Spark discard old state.
     - **Exactly-once into Delta:** with a checkpoint and a Delta sink, each micro-batch is written exactly once even after restarts.
 
-    ## Interview answer
+    ## Kafka source options you'll set
 
+    | Option | What it does | Why it matters |
+    |---|---|---|
+    | **kafka.bootstrap.servers** | Where Kafka is | On Azure this is the Event Hubs Kafka endpoint (port 9093, with SASL settings) |
+    | **subscribe** | Which topic(s) to read | |
+    | **startingOffsets** | Where a **brand-new** query starts: earliest or latest | Used only on the very first run. After that, the **checkpoint** decides, so changing this later does nothing |
+    | **maxOffsetsPerTrigger** | Maximum events read per micro-batch | **Backpressure:** after downtime, a huge backlog is processed in steady, safe-sized batches instead of one giant batch that runs out of memory |
+    | **failOnDataLoss** | Fail if offsets the job needs have already been deleted by Kafka retention | Keep true in production, so missing data is loud, not silent |
+
+    The Kafka value arrives as **bytes**. You CAST it to a string and parse it with **from_json** and a fixed schema. Rows that fail to parse come out as null, which is how you detect malformed messages and send them to a **dead-letter table** instead of dropping them.
+
+    ## foreachBatch: the production pattern for MERGE
+
+    A streaming write can only append rows directly. To **upsert** (update the current state of each engine, or insert alerts only once), you use **foreachBatch**. Spark hands you each micro-batch as a normal DataFrame plus a batch ID, and you can run any batch code on it, such as a Delta MERGE:
+    «««python
+    def upsert_state(batch_df, batch_id):
+        target = DeltaTable.forName(spark, "gold.engine_state")
+        (target.alias("t")
+               .merge(batch_df.alias("s"), "t.engine_id = s.engine_id")
+               .whenMatchedUpdateAll()
+               .whenNotMatchedInsertAll()
+               .execute())
+
+    (silver_stream.writeStream
+        .foreachBatch(upsert_state)
+        .option("checkpointLocation", "/chk/gold_state")
+        .start())
+    »»»
+    **Why this stays exactly-once:** if the job crashes after the MERGE but before the checkpoint records the batch, Spark **reruns the same batch** on restart. MERGE on a key is **idempotent**, so running it twice gives the same table. (Plain appends inside foreachBatch are not idempotent; for those, Delta's txnAppId and txnVersion options let Delta skip a batch it already wrote.)
+
+    ## Deduplication in a stream
+
+    - **dropDuplicates(["event_id"])** alone would remember every ID forever, so state grows without limit.
+    - **withWatermark("event_time", "10 minutes").dropDuplicatesWithinWatermark(["event_id"])** remembers IDs only as long as the watermark allows, so duplicates arriving within that time are removed and memory stays bounded.
+
+    ## State store
+
+    Stateful operations (windows, deduplication) keep their memory in a **state store** saved in the checkpoint. For large state, use the **RocksDB state store** (spark.sql.streaming.stateStore.providerClass set to RocksDBStateStoreProvider), which keeps state on local disk instead of the Java heap and avoids memory problems. It's the recommended setting on Databricks.
+
+    ## Running streams in production
+
+    - **One checkpoint per query, never shared or deleted.** Deleting it means the query starts over (from startingOffsets), causing duplicates or gaps.
+    - **Changing a query:**
+      - small changes (filters, new output columns) are usually safe with the same checkpoint;
+      - changing stateful logic (keys, windows, aggregation) is not, and needs a new checkpoint plus a planned backfill.
+    - **Monitor every query:** query.lastProgress (or a StreamingQueryListener) reports input rows per second, processed rows per second, batch duration and Kafka offsets. Alert when processing falls below input (**lag growing**), when batch duration keeps rising, or when the query stops.
+    - **Restart automatically:** on Databricks, run the stream as a **Job** with retries. The checkpoint makes the restart safe.
+    - **Keep tables healthy:** streaming writes create many small files, so schedule **OPTIMIZE** (or enable auto-compaction) and **VACUUM**.
+    - **Shuffle partitions:** set spark.sql.shuffle.partitions to suit the data size (the default 200 is far too many for a small stream). It's stored in the checkpoint, so choose it before the first run.
+    - **Time zone:** set spark.sql.session.timeZone to UTC so event times mean the same thing everywhere.
+
+    ## Interview answers
+
+    - **"How do you upsert from a stream into Delta?"** "With foreachBatch: each micro-batch is MERGEd into the target on its key. Because MERGE is idempotent, a batch replayed after a crash gives the same result, so the output stays exactly-once."
+    - **"What does maxOffsetsPerTrigger do?"** "It caps how many Kafka events each micro-batch reads, so a backlog after downtime is worked through in safe-sized batches. It's a form of backpressure."
+    - **"How do you monitor a streaming job?"** "Track lastProgress or a listener for input vs processed rate, batch duration and offsets; alert on growing lag or a stopped query; run it as a job with retries."
     - **"How does Spark Structured Streaming work?"** "It treats the stream as an unbounded table and processes new data in micro-batches with the same DataFrame API as batch, storing progress in a checkpoint so it can restart without loss or duplicates, and using watermarks to handle late data."
   `),
 

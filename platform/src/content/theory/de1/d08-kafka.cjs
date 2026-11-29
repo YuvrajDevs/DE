@@ -76,8 +76,32 @@ module.exports = {
     - **Different groups are independent:** the lakehouse loader group and the alerting group each get **every** event.
     - **Rebalancing:** when a consumer joins or leaves, Kafka redistributes the partitions. Processing pauses briefly while this happens.
 
+    ## Producer settings you'll actually set (production checklist)
+
+    These are the settings a real producer uses (your telemetry producer sets most of them):
+    | Setting | What it does | Typical production value and why |
+    |---|---|---|
+    | **acks** | How many copies must confirm a write | all: no data loss if a broker dies |
+    | **enable.idempotence** | Kafka drops duplicate writes caused by the producer's own retries, and keeps order | true: retries can't create duplicates |
+    | **linger.ms** | Waits a few milliseconds to group messages into one batch | 5–50: far higher throughput for tiny delay |
+    | **batch.size** | Maximum size of one batch | Larger for high volume |
+    | **compression.type** | Compresses batches | lz4 or zstd: less network and disk, JSON compresses very well |
+    | **Delivery callback (on_delivery)** | A function Kafka calls for each message saying "delivered" or "failed" | Count and log failures; never ignore them |
+    | **flush()** | Waits until every buffered message has been sent | Call before the program exits, or the last batch is lost |
+
+    **Why the callback and flush matter:** produce() only puts the message in a local buffer and returns immediately. Without the callback you never learn that a send failed, and without flush() messages still in the buffer vanish when the process stops.
+
+    ## Creating a topic properly
+
+    Topics are created on purpose (by an admin script or infrastructure code), not left to auto-create, because the important choices can't easily be changed later:
+    - **Number of partitions** (e.g. 6): sets the maximum parallelism of consumers. You can add partitions later, but that changes which partition each key goes to.
+    - **Replication factor** (3 in production; 1 is fine on a laptop with a single broker).
+    - **retention.ms:** how long events are kept, e.g. 7 days, long enough to replay after an outage.
+    - **cleanup.policy:** delete (time-based) for event streams, compact for latest-value-per-key topics.
+
     ## Interview answers
 
+    - **"Which producer settings matter for reliability and throughput?"** "acks=all and enable.idempotence=true for no loss and no duplicates from retries; linger.ms, batch.size and compression for throughput; a delivery callback to catch failed sends; and flush() before shutdown."
     - **"How do consumer groups work?"** "Each partition is assigned to one consumer in a group, so the group shares the work; different groups each read all events independently. Consumers beyond the number of partitions sit idle."
     - **"How do you keep events for one engine in order?"** "Use the engine ID as the message key, so all its events go to the same partition, where order is guaranteed."
   `),
